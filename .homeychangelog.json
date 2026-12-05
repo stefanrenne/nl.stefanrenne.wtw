@@ -10,5 +10,9 @@
   "0.3.0": {
     "en": "Adds conditions for the fan mode, bypass and filter, an error alarm with a trigger, and diagnostics in the device settings. The device now warns when the unit stops answering or the adapter has a weak Wi-Fi signal.",
     "nl": "Voegt condities toe voor de ventilatiestand, bypass en filter, een storingsmelding met trigger, en diagnose-informatie in de apparaatinstellingen. Het apparaat waarschuwt nu wanneer de unit niet meer antwoordt of de adapter een zwak wifi-signaal heeft."
+  },
+  "0.3.1": {
+    "en": "The device settings show how long the filter has been in use and how much air has passed through it.",
+    "nl": "De apparaatinstellingen tonen hoe lang het filter in gebruik is en hoeveel lucht er doorheen is gegaan."
   }
 }

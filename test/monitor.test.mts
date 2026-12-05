@@ -104,17 +104,18 @@ describe('startMonitor', () => {
       fanMode: 1, insideTemperature: 19.2, outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
     });
     expect(adapter.requests.map((r) => `${r.secondary.toString(16)} ${r.data.join(',')}`))
-      .toEqual(['22 1', '22 7', '22 8', '22 14', '22 24', '90 ', '22 0']);
+      .toEqual(['22 1', '22 7', '22 8', '22 14', '22 24', '90 ', '22 0', '50 34', '50 35', '50 28']);
     // Firmware is read once per monitor.
     expect(health).toEqual([{ ok: 5, failed: 0 }]);
     expect(diagnostics[0]).toEqual({
       unitFirmware: 'S1.04.02 0001',
+      filter: { days: 0, usedM3: 3000, limitM3: 432_000 },
       adapterFirmware: 1,
       wifiRssi: -49,
       busVoltage: { max: 24, min: 13.9 },
       adapterTemperature: 47,
       adapterReset: { cause: 'power-on', restarts: 0 },
-      stats: { ok: 7, failed: 0, retries: 0 },
+      stats: { ok: 10, failed: 0, retries: 0 },
     });
   });
 

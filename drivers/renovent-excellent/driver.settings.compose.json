@@ -49,6 +49,19 @@
         "value": ""
       },
       {
+        "id": "filter_usage",
+        "type": "label",
+        "label": {
+          "en": "Filter in use",
+          "nl": "Filter in gebruik"
+        },
+        "value": "",
+        "hint": {
+          "en": "Counted by the unit since the last filter replacement. The unit reports a dirty filter when the air volume reaches the limit.",
+          "nl": "Geteld door de unit sinds de laatste filterwissel. De unit meldt een vervuild filter wanneer de luchthoeveelheid de grens bereikt."
+        }
+      },
+      {
         "id": "adapter_wifi",
         "type": "label",
         "label": {

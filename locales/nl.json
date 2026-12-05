@@ -24,7 +24,8 @@
     "4": "Auto"
   },
   "diagnostics": {
-    "unknown": "Onbekend"
+    "unknown": "Onbekend",
+    "filter": "__days__ dagen, __used__ van __limit__ m³ (__percent__%)"
   },
   "warnings": {
     "no_answer": "De unit beantwoordt geen leesverzoeken; alleen het debiet is actueel.",

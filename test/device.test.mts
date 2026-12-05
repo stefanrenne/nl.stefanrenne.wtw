@@ -132,7 +132,7 @@ describe('Renovent device', () => {
 });
 
 const DIAGNOSTICS: Diagnostics = {
-  unitFirmware: 'S1.04.02 0001', adapterFirmware: 1, wifiRssi: -49, busVoltage: { max: 24, min: 13.9 },
+  unitFirmware: 'S1.04.02 0001', filter: { days: 12, usedM3: 29_000, limitM3: 432_000 }, adapterFirmware: 1, wifiRssi: -49, busVoltage: { max: 24, min: 13.9 },
   adapterTemperature: 47, adapterReset: { cause: 'power-on', restarts: 0 }, stats: { ok: 120, failed: 1, retries: 4 },
 };
 
@@ -171,7 +171,9 @@ describe('Renovent device: errors, warnings and diagnostics', () => {
     const t = await withStubMonitor();
     await t.diagnostics(DIAGNOSTICS);
     expect(t.device.settings).toMatchObject({
-      unit_firmware: 'S1.04.02 0001', adapter_wifi: '-49 dBm', adapter_bus_voltage: '13.9–24.0 V',
+      unit_firmware: 'S1.04.02 0001',
+      filter_usage: 'diagnostics.filter {"days":12,"used":29000,"limit":432000,"percent":7}',
+      adapter_wifi: '-49 dBm', adapter_bus_voltage: '13.9–24.0 V',
       adapter_temperature: '47 °C', adapter_firmware: '1', adapter_reset: 'power-on (0)', reads: '120 / 1 / 4',
     });
     expect(t.device.warning).toBeNull();
@@ -183,7 +185,7 @@ describe('Renovent device: errors, warnings and diagnostics', () => {
 
   it('shows unknown diagnostics as such', () => {
     const none: Diagnostics = {
-      unitFirmware: null, adapterFirmware: null, wifiRssi: null, busVoltage: null,
+      unitFirmware: null, filter: null, adapterFirmware: null, wifiRssi: null, busVoltage: null,
       adapterTemperature: null, adapterReset: null, stats: { ok: 0, failed: 0, retries: 0 },
     };
     expect(diagnosticsSettings(none, (k) => k)).toMatchObject({ adapter_wifi: 'diagnostics.unknown', unit_firmware: 'diagnostics.unknown' });

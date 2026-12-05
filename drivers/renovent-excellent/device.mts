@@ -23,10 +23,21 @@ export const CAPABILITIES: Record<keyof RenoventState, string> = {
 export const WEAK_WIFI_DBM = -80;
 
 /** Diagnostics → read-only label settings (driver.settings.compose.json). Pure. */
-export const diagnosticsSettings = (d: Diagnostics, t: (key: string) => string): Record<string, string> => {
+export const diagnosticsSettings = (
+  d: Diagnostics,
+  t: (key: string, tokens?: Record<string, unknown>) => string,
+): Record<string, string> => {
   const unknown = t('diagnostics.unknown');
   return {
     unit_firmware: d.unitFirmware ?? unknown,
+    filter_usage: d.filter
+      ? t('diagnostics.filter', {
+        days: d.filter.days,
+        used: d.filter.usedM3,
+        limit: d.filter.limitM3,
+        percent: d.filter.limitM3 ? Math.round((100 * d.filter.usedM3) / d.filter.limitM3) : 0,
+      })
+      : unknown,
     adapter_wifi: d.wifiRssi === null ? unknown : `${d.wifiRssi} dBm`,
     adapter_bus_voltage: d.busVoltage ? `${d.busVoltage.min.toFixed(1)}–${d.busVoltage.max.toFixed(1)} V` : unknown,
     adapter_temperature: d.adapterTemperature === null ? unknown : `${d.adapterTemperature} °C`,
@@ -106,7 +117,7 @@ export default class RenoventDevice extends Homey.Device {
   }
 
   private async onDiagnostics(d: Diagnostics) {
-    await this.setSettings(diagnosticsSettings(d, (key) => this.homey.__(key)));
+    await this.setSettings(diagnosticsSettings(d, (key, tokens) => this.homey.__(key, tokens)));
     const weak = d.wifiRssi !== null && d.wifiRssi < WEAK_WIFI_DBM;
     await this.setWarnings({ ...this.warnings, wifi: weak ? this.homey.__('warnings.weak_wifi', { rssi: d.wifiRssi }) : undefined });
   }

@@ -58,8 +58,15 @@ export const STATUS_READS: StatusRead[] = [
 ];
 
 /** About the unit and the adapter; refreshed every `slowIntervalMs`. Fields are null when unknown. */
+/**
+ * Filter counters (`40 50` parameters, first u16 of the answer). Reset by the unit when the filter
+ * is replaced (2026-12-05). The flow values are in m³ (the unit counts in units of 1000 m³).
+ */
+export type FilterUsage = { days: number, usedM3: number, limitM3: number };
+
 export type Diagnostics = {
   unitFirmware: string | null,
+  filter: FilterUsage | null,
   adapterFirmware: number | null,
   wifiRssi: number | null,
   busVoltage: { min: number, max: number } | null,
@@ -144,6 +151,18 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
       if (firmware.ok) unitFirmware = ascii(firmware.data) || null;
     }
 
+    const parameter = async (id: number) => {
+      const r = await read(0x50, [id]);
+      return r.ok && r.data.length >= 2 ? (r.data[0] << 8) | r.data[1] : null;
+    };
+    const days = await parameter(0x22);
+    const used = await parameter(0x23);
+    const limit = await parameter(0x1c);
+    if (stopped) return;
+    const filter = days !== null && used !== null && limit !== null
+      ? { days, usedM3: used * 1000, limitM3: limit * 1000 }
+      : null;
+
     const info = async <T,>(id: number, parse: (d: number[]) => T | null) => {
       const data = await bus.info(id);
       return data ? parse(data) : null;
@@ -156,6 +175,7 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     if (stopped) return;
     o.onDiagnostics?.({
       unitFirmware,
+      filter,
       adapterFirmware: version?.version ?? null,
       wifiRssi,
       busVoltage,

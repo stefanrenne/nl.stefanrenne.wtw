@@ -18,7 +18,8 @@ Driver `renovent-excellent` (`drivers/renovent-excellent/`), class `fan`, connec
 `host` (text) and `port` (number, 9999). Changing either restarts the connection with the new
 values (`onSettings`); other changes don't touch it.
 
-Group "Diagnostics", read-only labels written by the device: `unit_firmware`, `adapter_wifi`,
+Group "Diagnostics", read-only labels written by the device: `unit_firmware`, `filter_usage`
+(days in use, m³ used of the notification limit, %), `adapter_wifi`,
 `adapter_bus_voltage`, `adapter_temperature`, `adapter_firmware`, `adapter_reset`, `reads` (ok /
 failed / retries since the app started).
 
@@ -35,7 +36,7 @@ a `createBus()` (connection with reconnect and 10 s idle watchdog, passive recei
 - reports failed reads through `onError` (the device logs them) and carries on, and after each
   poll how many reads succeeded (`onHealth`);
 - every 10 min (and right after connecting) also reads `40 90` (error list), once `40 22 00`
-  (unit firmware), and asks the adapter for INFO (firmware, Wi-Fi, bus voltage, temperature, last
+  (unit firmware), the filter counters `40 50 22/23/1C`, and asks the adapter for INFO (firmware, Wi-Fi, bus voltage, temperature, last
   restart), reported with the bus statistics through `onDiagnostics`. Before the first poll of a
   connection it sends `INIT 0x01`, without which the adapter doesn't answer INFO.
 

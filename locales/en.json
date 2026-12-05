@@ -24,7 +24,8 @@
     "4": "Auto"
   },
   "diagnostics": {
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "filter": "__days__ days, __used__ of __limit__ m³ (__percent__%)"
   },
   "warnings": {
     "no_answer": "The unit doesn't answer read requests; only the air flow is up to date.",

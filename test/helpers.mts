@@ -152,6 +152,10 @@ export const fakeAdapter = async (options: { slave?: Slave, info?: Record<number
 export const renoventSlave = (values: Record<number, number>, errors: number[] = []): Slave => (r) => {
   if (r.target !== 0x7c || r.primary !== 0x40) return null;
   if (r.secondary === 0x90) return [0x03, ...errors, ...Array(17 - errors.length).fill(0)];
+  // 40 50 filter counters as read live right after the filter replacement: value, min, max, step, default.
+  if (r.secondary === 0x50 && r.data[0] === 0x22) return [0, 0, 0, 0, 0x7f, 0xff, 0, 1, 0, 0];
+  if (r.secondary === 0x50 && r.data[0] === 0x23) return [0, 3, 0, 0, 0x7f, 0xff, 0, 1, 0, 0];
+  if (r.secondary === 0x50 && r.data[0] === 0x1c) return [0x01, 0xb0, 0, 0, 0x07, 0xd0, 0, 1, 0x01, 0xb0];
   if (r.secondary !== 0x22) return null;
   if (r.data[0] === 0x00) return [...'S1.04.02 0001'].map((c) => c.charCodeAt(0)); // live firmware
   const v = values[r.data[0]];

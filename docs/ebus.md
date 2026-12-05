@@ -100,7 +100,7 @@ would abort it). Parsers in `adapterInfo.mts`.
 | 40 22 0F / 10 / 11 / 16 | 01 / 00 / 01 / 01 | preheater off, 0 %, constant flow, no frost |
 | 40 22 20 RelativeHumidity | (empty) | no humidity sensor |
 | 40 50 1C FilterMaximumFlow | 01 B0 … | 432 (×1000 m³) |
-| 40 50 22 / 23 TotalFilterDays / Flow | 00 00 … | 0 days, 0 m³: unclear whether the counter runs on this unit |
+| 40 50 22 / 23 TotalFilterDays / Flow | 00 00 … | 0 days, 0 m³: the filters were replaced that day, which resets the counters |
 | 40 50 24 / 25 | 5F 8B … / 32 02 … | operating time 24459 (×5 h?), total flow 12802 (×1000 m³?): units unverified |
 | 40 50 45 FilterDaysBeforeWarning | FF ×10 | not supported on this unit |
 | 40 90 ErrorHistory | 03 + 17 × 00 | no errors (same as the Renovent 300 notes) |
