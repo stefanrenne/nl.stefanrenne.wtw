@@ -22,5 +22,10 @@
     "name": "Stefan Renne",
     "email": "srenne1@gmail.com"
   },
-  "brandColor": "#00539F"
+  "brandColor": "#00539F",
+  "source": "https://github.com/stefanrenne/nl.stefanrenne.wtw",
+  "support": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues",
+  "bugs": {
+    "url": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues"
+  }
 }
