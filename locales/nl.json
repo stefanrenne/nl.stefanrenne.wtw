@@ -1,1 +1,19 @@
-{}
+{
+  "errors": {
+    "no_host": "Vul het IP-adres van de eBUS-adapter in bij de apparaatinstellingen.",
+    "connecting": "Verbinden met de eBUS-adapter…",
+    "disconnected": "Geen verbinding met de eBUS-adapter (__reason__). Opnieuw proberen…"
+  },
+  "pair": {
+    "title": "eBUS-adapter",
+    "intro": "Vul het adres in van de eBUS-adapter die op de Renovent is aangesloten. Die moet het ebusd enhanced protocol spreken (standaard poort 9999).",
+    "host": "IP-adres",
+    "port": "Poort",
+    "connect": "Verbinden",
+    "checking": "Controleren…",
+    "invalid_host": "Vul een geldig IP-adres of een geldige hostnaam in.",
+    "invalid_port": "Vul een poort in tussen 1 en 65535.",
+    "unreachable": "Geen eBUS-adapter gevonden op __address__ (__reason__). De adapter accepteert maar één verbinding tegelijk: sluit andere programma's die ermee verbonden zijn.",
+    "not_connected": "Maak eerst verbinding met de eBUS-adapter."
+  }
+}

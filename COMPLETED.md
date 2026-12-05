@@ -13,3 +13,11 @@ Finished items from `TODO.md`, with the context worth keeping.
     before the first SYN.
   - Slave address 0x7C is confirmed by the `7c.renovent-excellent-400*.csv` files in the dstrigl
     ebusd config (the 300 uses 0x3C).
+
+## Homey app
+
+- **Driver and device `renovent-excellent`, read-only** (2026-12-05). Custom pair view with adapter
+  probe, host/port settings, availability from the connection, `supply_flow`/`exhaust_flow` from
+  the `40 A0` telegram. See docs/device.md.
+  - The device holds the adapter's only client connection: the CLI listener can't connect while
+    the app runs.

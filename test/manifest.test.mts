@@ -54,3 +54,19 @@ describe('manifest', () => {
     }
   });
 });
+
+describe('capabilities', () => {
+  it('has an icon file for every custom capability', () => {
+    for (const file of fs.readdirSync('.homeycompose/capabilities')) {
+      const { icon } = json(`.homeycompose/capabilities/${file}`);
+      expect(fs.existsSync(`.${icon}`), `${file}: ${icon}`).toBe(true);
+    }
+  });
+
+  it('only uses capabilities the app defines', () => {
+    const defined = fs.readdirSync('.homeycompose/capabilities').map((f) => f.replace(/\.json$/, ''));
+    for (const driver of fs.readdirSync('drivers')) {
+      for (const id of json(`drivers/${driver}/driver.compose.json`).capabilities) expect(defined).toContain(id);
+    }
+  });
+});

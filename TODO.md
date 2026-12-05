@@ -7,7 +7,8 @@
 - [ ] Fan mode write `40 A1` (needs explicit approval first).
 
 ## Homey app
-- [ ] Driver/device "Brink Renovent Excellent": capabilities (supply/exhaust flow, fan mode, outside/inside temperature, bypass, filter alarm), settings (adapter IP/port).
+- [ ] Device capabilities from active reading: fan mode, outside/inside temperature, bypass, filter alarm.
+- [ ] Driver images (`drivers/renovent-excellent/assets/images/`).
 - [ ] Flow actions: set mode 0–3, temporary boost. Triggers: mode changed, filter dirty.
 - [ ] App images (small/large/xlarge) for publishing.
 - [ ] GitHub workflows (validate, version, publish) like the other apps, and `.homeychangelog.json`.

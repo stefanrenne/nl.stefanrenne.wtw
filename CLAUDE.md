@@ -8,11 +8,12 @@ A Homey Pro app that reads and controls a **Brink Renovent Excellent 400** heat-
 ventilation unit (identical to the Wolf CWL Excellent 400, so Wolf documentation and ebusd configs
 apply). The app talks **eBUS directly** to an eBUS Adapter Shield C6 on the LAN, over TCP port 9999
 with the ebusd **enhanced protocol**. No ebusd, MQTT or Docker in between. The adapter accepts one
-client at a time. One driver (planned: `renovent-excellent`), no settings page. TypeScript as ES
+client at a time. One driver (`renovent-excellent`), no settings page. TypeScript as ES
 modules (`.mts`, imported with **`.mts` extensions**, see below), Node 22, `platforms: ["local"]`.
 
-Status: the eBUS layer can listen and decode (read-only). Active reading, the driver and the flow
-cards are still to come (`TODO.md`).
+Status: read-only. The device shows the supply and exhaust flow it hears on the bus. Active
+reading (temperatures, bypass, filter, fan mode), writing the fan mode and the flow cards are still
+to come (`TODO.md`).
 
 ## Commands
 
@@ -55,7 +56,8 @@ add a test that fails without the fix and name it with the regression commit, fo
 test. Put tests in the file that matches the layer you changed: `test/crc.test.mts` (CRC),
 `test/enhanced.test.mts` (enhanced protocol), `test/telegram.test.mts` (framer, addresses,
 `parseSegment`), `test/renovent.test.mts` (message decoding), `test/receiver.test.mts` (the whole
-pipeline and live captures), `test/manifest.test.mts` (compose files, translations, versions).
+pipeline and live captures), `test/monitor.test.mts` (`flowsFromTelegram`, `probe`, `startMonitor`),
+`test/device.test.mts` (the device against a fake adapter), `test/driver.test.mts` (pairing), `test/manifest.test.mts` (compose files, translations, versions).
 Only change existing assertions when the behaviour change is intended, and say so in the commit.
 See docs/testing.md.
 
@@ -80,6 +82,8 @@ finish an item, move it to `COMPLETED.md` in the same change. The "Known issues"
 - `docs/ebus.md`: the eBUS layer: the pipeline, the enhanced protocol, framing, CRC, addresses,
   the Renovent message table (PB/SB, ids, types), what was observed on the live bus, and the CLI.
   Read it before touching `lib/ebus/`.
+- `docs/device.md`: the `renovent-excellent` device: pairing and the adapter probe, settings,
+  availability, capabilities, and the one-client limit.
 - `docs/requirements.md`: what the app must do, including the maintainer's decisions.
 - `docs/testing.md`: test setup, helpers, fixtures and conventions.
 
@@ -119,12 +123,11 @@ When finishing a feature, check both before committing.
 - `.homeycompose/capabilities/*.json` (custom capabilities, each with an `icon` in
   `assets/capabilities/<id>.svg`: filled shapes only; Homey fills every shape and ignores strokes,
   `fill="none"` and masks, so lines are drawn as thin filled capsules and holes as `evenodd`)
-- `drivers/<id>/driver.compose.json` (class, capabilities, pairing and repair views)
+- `drivers/<id>/driver.compose.json` (class, capabilities, pairing views; the custom pair view is
+  `drivers/<id>/pair/connect.html`)
 - `drivers/<id>/driver.settings.compose.json` (device settings: adapter host and port)
 - `drivers/<id>/driver.flow.compose.json` (flow cards: device cards, so the device argument is
-  added automatically). Card ids are app-wide.
-
-None of the driver files exist yet; this is where they go.
+  added automatically). Card ids are app-wide. None yet.
 
 ## Architecture
 
@@ -148,8 +151,15 @@ None of the driver files exist yet; this is where they go.
     `decodeTelegram()`. Only decodes; there is no write code yet.
   - `format.mts`: one-line rendering of events for the CLI and logs.
 - **`bin/ebus-listen.mts`**: the read-only listener CLI on top of `lib/ebus/`.
-- **`app.mts`**: the Homey app; empty so far. The device will own one connection per unit, poll
-  `40 22` values, and update capabilities from the polls and from the periodic `40 A0` telegram.
+- **`lib/renoventMonitor.mts`** (no Homey imports) owns one connection and turns the bus into
+  Renovent state (`onFlows`, `onStatus`). After `stop()` it reports nothing.
+- **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
+  the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
+  host/port as settings.
+- **`drivers/renovent-excellent/device.mts`**: a thin wrapper around `startMonitor()`. Connection
+  status → availability, flows → `supply_flow`/`exhaust_flow` (only on change), host/port
+  settings change → restart. `probe` and `startMonitor` are injectable fields for tests.
+- **`app.mts`**: the Homey app; only logs.
 
 ## Translations
 

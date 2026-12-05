@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Supply air flow",
+    "nl": "Toevoerdebiet"
+  },
+  "units": {
+    "en": "m³/h",
+    "nl": "m³/h"
+  },
+  "decimals": 0,
+  "min": 0,
+  "max": 600,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/supply_flow.svg"
+}

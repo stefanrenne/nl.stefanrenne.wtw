@@ -6,6 +6,7 @@
  * The adapter accepts one client at a time.
  */
 import net from 'node:net';
+import { decodeBytes, initialDecoderState } from './enhanced.mts';
 
 export type ConnectionStatus =
   | { state: 'connecting', attempt: number }
@@ -88,3 +89,32 @@ export const connect = (opts: ConnectionOptions): Connection => {
     get connected() { return connected; },
   };
 };
+
+export type ProbeResult = { ok: true } | { ok: false, reason: string };
+
+/**
+ * Checks that an enhanced-protocol eBUS adapter answers at host:port: connect and wait for the
+ * first received bus symbol (a healthy bus sends SYN many times a second). Read-only; closes the
+ * socket again. Used when pairing.
+ */
+export const probe = (host: string, port: number, timeoutMs = 3_000): Promise<ProbeResult> =>
+  new Promise((resolve) => {
+    const s = net.createConnection({ host, port });
+    let state = initialDecoderState;
+    const done = (result: ProbeResult) => {
+      clearTimeout(timer);
+      s.destroy();
+      resolve(result);
+    };
+    const timer = setTimeout(
+      () => done({ ok: false, reason: s.connecting ? 'connection timed out' : 'no eBUS data received' }),
+      timeoutMs,
+    );
+    s.on('data', (chunk: Buffer) => {
+      const [next, events] = decodeBytes(state, chunk);
+      state = next;
+      if (events.some((e) => e.type === 'received')) done({ ok: true });
+    });
+    s.on('error', (error) => done({ ok: false, reason: error.message }));
+    s.on('close', () => done({ ok: false, reason: 'connection closed by the adapter' }));
+  });

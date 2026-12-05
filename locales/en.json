@@ -1,1 +1,19 @@
-{}
+{
+  "errors": {
+    "no_host": "Enter the IP address of the eBUS adapter in the device settings.",
+    "connecting": "Connecting to the eBUS adapter…",
+    "disconnected": "No connection to the eBUS adapter (__reason__). Retrying…"
+  },
+  "pair": {
+    "title": "eBUS adapter",
+    "intro": "Enter the address of the eBUS adapter connected to the Renovent. It must speak the ebusd enhanced protocol (port 9999 by default).",
+    "host": "IP address",
+    "port": "Port",
+    "connect": "Connect",
+    "checking": "Checking…",
+    "invalid_host": "Enter a valid IP address or host name.",
+    "invalid_port": "Enter a port between 1 and 65535.",
+    "unreachable": "No eBUS adapter answered at __address__ (__reason__). The adapter accepts only one connection at a time: close any other program that is connected to it.",
+    "not_connected": "Connect to the eBUS adapter first."
+  }
+}

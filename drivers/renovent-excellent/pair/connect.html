@@ -1,0 +1,37 @@
+<form id="form" class="homey-form">
+  <p id="intro"></p>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="host" id="host-label"></label>
+    <input class="homey-form-input" id="host" type="text" placeholder="192.168.1.10" autocomplete="off" required>
+  </div>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="port" id="port-label"></label>
+    <input class="homey-form-input" id="port" type="number" value="9999" min="1" max="65535">
+  </div>
+  <button class="homey-button-primary-full" id="submit" type="submit"></button>
+</form>
+
+<script type="text/javascript">
+  Homey.setTitle(Homey.__('pair.title'));
+  document.getElementById('intro').textContent = Homey.__('pair.intro');
+  document.getElementById('host-label').textContent = Homey.__('pair.host');
+  document.getElementById('port-label').textContent = Homey.__('pair.port');
+  const button = document.getElementById('submit');
+  button.textContent = Homey.__('pair.connect');
+
+  document.getElementById('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    button.textContent = Homey.__('pair.checking');
+    Homey.emit('connect', {
+      host: document.getElementById('host').value,
+      port: document.getElementById('port').value,
+    })
+      .then(() => Homey.showView('list_devices'))
+      .catch((error) => Homey.alert(error.message || String(error), 'error'))
+      .finally(() => {
+        button.disabled = false;
+        button.textContent = Homey.__('pair.connect');
+      });
+  });
+</script>

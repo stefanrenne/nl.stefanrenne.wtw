@@ -23,5 +23,116 @@
     "name": "Stefan Renne",
     "email": "srenne1@gmail.com"
   },
-  "brandColor": "#00539F"
+  "brandColor": "#00539F",
+  "drivers": [
+    {
+      "name": {
+        "en": "Renovent Excellent",
+        "nl": "Renovent Excellent"
+      },
+      "class": "fan",
+      "capabilities": [
+        "supply_flow",
+        "exhaust_flow"
+      ],
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "pair": [
+        {
+          "id": "connect"
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "renovent-excellent",
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "eBUS adapter",
+            "nl": "eBUS-adapter"
+          },
+          "children": [
+            {
+              "id": "host",
+              "type": "text",
+              "label": {
+                "en": "IP address",
+                "nl": "IP-adres"
+              },
+              "value": "",
+              "hint": {
+                "en": "The eBUS adapter that speaks the ebusd enhanced protocol. It accepts one connection at a time.",
+                "nl": "De eBUS-adapter met het ebusd enhanced protocol. Die accepteert één verbinding tegelijk."
+              }
+            },
+            {
+              "id": "port",
+              "type": "number",
+              "label": {
+                "en": "Port",
+                "nl": "Poort"
+              },
+              "value": 9999,
+              "min": 1,
+              "max": 65535
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "exhaust_flow": {
+      "type": "number",
+      "title": {
+        "en": "Exhaust air flow",
+        "nl": "Afvoerdebiet"
+      },
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "decimals": 0,
+      "min": 0,
+      "max": 600,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/exhaust_flow.svg"
+    },
+    "supply_flow": {
+      "type": "number",
+      "title": {
+        "en": "Supply air flow",
+        "nl": "Toevoerdebiet"
+      },
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "decimals": 0,
+      "min": 0,
+      "max": 600,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/supply_flow.svg"
+    }
+  }
 }

@@ -90,3 +90,16 @@ export const decodeTelegram = (t: Telegram): Decoded | null => {
 
 export const describeDecoded = (x: Decoded): string =>
   `${x.name} ${Object.entries(x.values).map(([k, v]) => `${k}=${v ?? '?'}`).join(' ')}`.trim();
+
+export type Flows = { supply: number, exhaust: number };
+
+/**
+ * The actual supply/exhaust flow from the Renovent's periodic `40 A0` telegram
+ * (every ~5 s), or null for any other telegram or a corrupt one.
+ */
+export const flowsFromTelegram = (t: Telegram): Flows | null => {
+  const d = t.master.data;
+  if (t.source !== RENOVENT_MASTER || t.primary !== 0x40 || t.secondary !== 0xa0) return null;
+  if (!t.master.crcOk || d.length !== 4) return null;
+  return { supply: (d[0] << 8) | d[1], exhaust: (d[2] << 8) | d[3] };
+};

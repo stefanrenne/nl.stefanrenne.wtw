@@ -1,0 +1,33 @@
+{
+  "name": {
+    "en": "Renovent Excellent",
+    "nl": "Renovent Excellent"
+  },
+  "class": "fan",
+  "capabilities": [
+    "supply_flow",
+    "exhaust_flow"
+  ],
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "pair": [
+    {
+      "id": "connect"
+    },
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ]
+}
