@@ -23,12 +23,17 @@ export const OBSERVED = {
 /** `homey.__` that returns the key plus its tokens, and a flow manager that records triggers. */
 export const fakeHomey = () => {
   const triggered: [string, unknown][] = [];
+  const conditions = new Map<string, (args: unknown) => Promise<boolean>>();
   return {
     triggered,
+    conditions,
     __: (key: string, tokens?: Record<string, unknown>) => (tokens ? `${key} ${JSON.stringify(tokens)}` : key),
     flow: {
       getDeviceTriggerCard: (id: string) => ({
         trigger: async (_device: unknown, tokens?: unknown) => { triggered.push([id, tokens]); },
+      }),
+      getConditionCard: (id: string) => ({
+        registerRunListener: (listener: (args: unknown) => Promise<boolean>) => { conditions.set(id, listener); },
       }),
     },
   };
@@ -45,10 +50,21 @@ export type Slave = (r: SlaveRequest) => number[] | 'nak' | null;
  *   SEND, and when a master part is complete it sends ACK + the response, like the Renovent.
  * - `arbitration` can make the next START fail (`'lose'`) to test retries.
  */
-export const fakeAdapter = async (options: { slave?: Slave } = {}) => {
+/** INFO answers recorded live from the adapter on 2026-12-05 (data without the length byte). */
+export const LIVE_INFO: Record<number, number[]> = {
+  0x00: [0x01, 0x01, 0x6b, 0x09, 0x0b, 0x01, 0x6b, 0x09],
+  0x03: [0x00, 0x2f],
+  0x05: [0xf0, 0x8b],
+  0x06: [0x01, 0x00],
+  0x07: [0xcf],
+};
+
+export const fakeAdapter = async (options: { slave?: Slave, info?: Record<number, number[]> } = {}) => {
+  const info = options.info ?? LIVE_INFO;
   const clients = new Set<net.Socket>();
   let connections = 0;
   const requests: SlaveRequest[] = [];
+  let inits = 0;
   const control = { loseNext: 0 };
   const toClient = (socket: net.Socket, events: [number, number][]) =>
     socket.write(Uint8Array.from(events.flatMap(([cmd, data]) => encode(cmd, data))));
@@ -67,6 +83,17 @@ export const fakeAdapter = async (options: { slave?: Slave } = {}) => {
       const [next, events] = decodeBytes(decoder, chunk);
       decoder = next;
       for (const e of events) {
+        // Host→adapter INIT (0x0) decodes as 'resetted', INFO (0x3) as 'info'.
+        if (e.type === 'resetted') {
+          inits++;
+          setImmediate(() => toClient(socket, [[AdapterCommand.RESETTED, e.features]]));
+          continue;
+        }
+        if (e.type === 'info') {
+          const data = inits > 0 ? info[e.byte] : undefined; // INFO needs INIT with feature bit 0
+          if (data) setImmediate(() => toClient(socket, [data.length, ...data].map((b): [number, number] => [AdapterCommand.INFO, b])));
+          continue;
+        }
         if (e.type === 'started') {
           if (control.loseNext > 0) {
             control.loseNext--;
@@ -109,6 +136,7 @@ export const fakeAdapter = async (options: { slave?: Slave } = {}) => {
     port,
     requests,
     control,
+    get inits() { return inits; },
     get clients() { return clients.size; },
     get connections() { return connections; },
     send: (symbols: number[]) => clients.forEach((c) => c.write(Uint8Array.from(adapterStream(symbols)))),
@@ -121,8 +149,11 @@ export const fakeAdapter = async (options: { slave?: Slave } = {}) => {
 };
 
 /** A Renovent slave answering 40 22 reads from a table of id → u16 value. */
-export const renoventSlave = (values: Record<number, number>): Slave => (r) => {
-  if (r.target !== 0x7c || r.primary !== 0x40 || r.secondary !== 0x22) return null;
+export const renoventSlave = (values: Record<number, number>, errors: number[] = []): Slave => (r) => {
+  if (r.target !== 0x7c || r.primary !== 0x40) return null;
+  if (r.secondary === 0x90) return [0x03, ...errors, ...Array(17 - errors.length).fill(0)];
+  if (r.secondary !== 0x22) return null;
+  if (r.data[0] === 0x00) return [...'S1.04.02 0001'].map((c) => c.charCodeAt(0)); // live firmware
   const v = values[r.data[0]];
   return v === undefined ? null : [(v >> 8) & 0xff, v & 0xff];
 };

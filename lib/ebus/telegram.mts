@@ -14,6 +14,11 @@ import { ESC, SYN, hexs } from './escape.mts';
 export const BROADCAST = 0xfe;
 export const ACK = 0x00;
 export const NAK = 0xff;
+/**
+ * Upper bound for NN. The eBUS spec says 16, but the Renovent answers `40 90` with 18 data bytes,
+ * so this is only a sanity limit.
+ */
+export const MAX_NN = 32;
 
 const MASTER_NIBBLES = new Set([0x0, 0x1, 0x3, 0x7, 0xf]);
 export const isMasterAddress = (a: number): boolean =>
@@ -102,7 +107,7 @@ const readBlock = (c: Cursor, headerLength: number):
   if (nnIndex >= c.tokens.length) return 'truncated before NN';
   const nn = c.tokens[nnIndex].value;
   const crcIndex = nnIndex + 1 + nn;
-  if (nn > 16) return `NN ${nn} > 16`;
+  if (nn > MAX_NN) return `NN ${nn} > ${MAX_NN}`;
   if (crcIndex >= c.tokens.length) return `truncated: NN=${nn}, have ${c.tokens.length - nnIndex - 1} bytes after NN`;
   const covered = c.tokens.slice(start, crcIndex);
   const crc = c.tokens[crcIndex].value;
@@ -198,7 +203,7 @@ export const readResponseBlock = (raw: readonly number[]): BlockProgress => {
   if (typeof tokens === 'string') return { error: tokens };
   if (!tokens.length) return { complete: false };
   const nn = tokens[0].value;
-  if (nn > 16) return { error: `NN ${nn} > 16` };
+  if (nn > MAX_NN) return { error: `NN ${nn} > ${MAX_NN}` };
   if (tokens.length < nn + 2) return { complete: false };
   if (tokens.length > nn + 2) return { error: 'extra bytes after CRC' };
   const block = readBlock({ tokens, pos: 0 }, 0);

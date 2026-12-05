@@ -72,6 +72,20 @@ class Device {
     this.unavailableMessage = message
   }
 
+  warning: string | null = null
+
+  async setWarning(message: string) {
+    this.warning = message
+  }
+
+  async unsetWarning() {
+    this.warning = null
+  }
+
+  async setSettings(settings: Record<string, unknown>) {
+    Object.assign(this.settings, settings)
+  }
+
   getAvailable() {
     return this.available
   }

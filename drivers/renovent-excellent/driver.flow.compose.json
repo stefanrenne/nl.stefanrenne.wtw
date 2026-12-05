@@ -44,6 +44,102 @@
         "en": "Fires when the unit starts reporting that its filter needs replacing.",
         "nl": "Gaat af wanneer de unit gaat melden dat het filter vervangen moet worden."
       }
+    },
+    {
+      "id": "unit_error",
+      "title": {
+        "en": "The unit reports an error",
+        "nl": "De unit meldt een storing"
+      },
+      "hint": {
+        "en": "Fires when the unit's error list gets an error, or other errors. The codes are the unit's own; see the Brink installation manual.",
+        "nl": "Gaat af wanneer de foutenlijst van de unit een storing krijgt, of andere storingen. De codes zijn die van de unit zelf; zie de installatiehandleiding van Brink."
+      },
+      "tokens": [
+        {
+          "name": "codes",
+          "type": "string",
+          "title": {
+            "en": "Error codes",
+            "nl": "Foutcodes"
+          },
+          "example": "12"
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "fan_mode_is",
+      "title": {
+        "en": "Fan mode !{{is|is not}}",
+        "nl": "Ventilatiestand !{{is|is niet}}"
+      },
+      "titleFormatted": {
+        "en": "Fan mode !{{is|is not}} [[mode]]",
+        "nl": "Ventilatiestand !{{is|is niet}} [[mode]]"
+      },
+      "args": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "title": {
+            "en": "Mode",
+            "nl": "Stand"
+          },
+          "values": [
+            {
+              "id": "0",
+              "title": {
+                "en": "Absent",
+                "nl": "Afwezig"
+              }
+            },
+            {
+              "id": "1",
+              "title": {
+                "en": "Mode 1",
+                "nl": "Stand 1"
+              }
+            },
+            {
+              "id": "2",
+              "title": {
+                "en": "Mode 2",
+                "nl": "Stand 2"
+              }
+            },
+            {
+              "id": "3",
+              "title": {
+                "en": "Mode 3",
+                "nl": "Stand 3"
+              }
+            },
+            {
+              "id": "4",
+              "title": {
+                "en": "Auto",
+                "nl": "Auto"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bypass_is_open",
+      "title": {
+        "en": "Bypass !{{is|is not}} open",
+        "nl": "Bypass !{{is|is niet}} open"
+      }
+    },
+    {
+      "id": "filter_is_dirty",
+      "title": {
+        "en": "Filter !{{is|is not}} dirty",
+        "nl": "Filter !{{is|is niet}} vervuild"
+      }
     }
   ]
 }

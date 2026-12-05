@@ -26,21 +26,22 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
   from before. Keep the end time in the device store so a restart doesn't leave it boosting
   forever. If the mode is changed by hand during the boost, cancel the boost. Trigger "Boost
   ended".
-- [ ] **Conditions**: "Fan mode is …", "Bypass is open", "Filter is dirty" (from the existing
-  capabilities; no bus traffic).
 
 ## More from the unit
 
-- [ ] **[read] Filter lifetime.** `40 50 22` (TotalFilterDays, days in use) and `40 50 45`
-  (FilterDaysBeforeWarning, default 90) → capability "Filter days left", and a trigger "Filter
-  needs replacing within N days" (argument N). `40 50 23` (TotalFilterFlow, ×1000 m³) as extra
-  info. The Renovent 300 notes in the dstrigl repo show the format (4 days used of 90).
+- [ ] **[read] Filter lifetime. Blocked: needs input.** Live on 2026-12-05: `40 50 22`
+  (TotalFilterDays) and `40 50 23` (TotalFilterFlow) are both 0, and `40 50 45`
+  (FilterDaysBeforeWarning) is not supported (all FF). Ask the maintainer when the filter was last
+  replaced, then read `40 50 22/23` again a few days later to see whether the counters run. If
+  they do: "Filter days left" (90 − days, or flow left against `40 50 1C` = 432 000 m³) and a
+  trigger "Filter needs replacing within N days".
 - [ ] **[write] Reset the filter notification** after a filter change (`40 91`, `0x0100` filter,
   `0x0001` errors): action card plus a maintenance action "Filter replaced". It resets the counter
   in the unit, so only after approval.
-- [ ] **[read, new] Errors.** `40 90` (ErrorHistory, read): `alarm_generic` + trigger "The unit
-  reports an error" with the code, and a table of known codes in docs. Needs a live sample to learn
-  the format (the Renovent 300 notes show 18 bytes, all zero when there is no error).
+- [ ] **Error codes**: `alarm_generic` and "The unit reports an error" exist (0.3.0), but the
+  `40 90` format is inferred from an answer without errors. Verify it when the unit shows an error
+  (or from the Brink service tool), and add a table of known codes with their meaning to the docs
+  and the trigger tokens.
 - [ ] **[read] Fan speed and status**: `40 22 02/03` (supply/exhaust fan rpm), `40 22 11`
   (FanStatus) as extra capabilities or diagnostics. Rpm rising at the same flow is an early sign of
   a clogged filter or a failing fan.
@@ -54,13 +55,11 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
   (×1000 m³) as device info or a maintenance view.
 - [ ] **[read] Flow per mode as read-only settings labels**: `40 50 21/01/02/03` (now 50 / 100 /
   200 / 300), read once at startup. Shows what "mode 2" means in m³/h.
-- [ ] **[read] Unit identity**: `40 22 00` (SoftwareVersion) and `40 22 04` (DipswitchValue:
-  5 = Excellent 400 Basic, 4 = Plus) as settings labels. At pairing: read the dipswitch and warn
-  when it isn't a model the app knows.
-- [ ] **[read] Humidity and CO2**, only when present: `40 22 20/21` (relative humidity, humidity
-  boost state; `40 50 32` says whether an RH sensor is installed) and `40 22 28–2F` (CO2 sensors
-  1–4). Add the capabilities dynamically when the unit reports a sensor. The 400 Basic probably
-  has none; check once.
+- [ ] **[read] Model check at pairing**: `40 22 04` (DipswitchValue) reads 29 on this unit,
+  which is not in the config's table (5 = Excellent 400 Basic). Not usable as is; find out what
+  29 means before relying on it.
+- [ ] **[read] CO2**, only when present: `40 22 28–2F` (CO2 sensors 1–4). Humidity is out: `40 22 20`
+  answers empty on this unit (no RH sensor).
 - [ ] **[read] Pressures**: `40 22 14/15` (inlet/exhaust pressure, Pa /10), diagnostics only.
 
 ## Automations (Homey flows, after the fan-mode write)
@@ -84,11 +83,6 @@ Document these as example flows in README.md; build app-side logic only where a 
   filter at a glance.
 - [ ] **Pairing by discovery**: check whether the adapter announces itself over mDNS
   (`ebus-148f5c`); if so, offer it in pairing instead of typing the IP address.
-- [ ] **Adapter diagnostics** with the enhanced-protocol `INFO` request (adapter only, no bus
-  traffic): firmware version (0x00), Wi-Fi RSSI (0x07), bus voltage (0x05), reset cause (0x06).
-  Settings labels, and a device warning (`setWarning`) for a weak Wi-Fi signal.
-- [ ] **Warning instead of unavailable** when reads keep failing while the `40 A0` telegram still
-  arrives (bus reachable, slave not answering), so the flows stay visible.
 - [ ] **Poll interval setting** (default 60 s, minimum 15 s).
 - [ ] **Insights for the fan mode**: enum capabilities have no insights; add a hidden number
   capability, or a "time per mode" statistic.
@@ -105,9 +99,8 @@ Document these as example flows in README.md; build app-side logic only where a 
 - [ ] Record a live capture that includes our own read requests (`--record` for
   `bin/ebus-read.mts`) and use it as a receiver fixture, including the Renovent's repeated
   response.
-- [ ] Count retries, timeouts and repeated responses per hour and expose them (log or a
-  diagnostics label) to judge the Wi-Fi link. If they're high: Ethernet, or a better spot for the
-  adapter.
+- [ ] Retries per hour (now: a running total in the "Reads" diagnostics label), and the
+  Renovent's repeated responses, to judge the Wi-Fi link over time.
 - [ ] One client at a time: find out whether the adapter offers a second port or a read-only
   mode. Otherwise consider a small TCP relay in the app (for ebusd or the CLIs next to the app),
   only if there's a real need.

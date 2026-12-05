@@ -21,6 +21,12 @@ export default class RenoventDriver extends Homey.Driver {
   probe = probe;
 
   async onInit() {
+    type Args = { device: Homey.Device, mode?: string };
+    const condition = (id: string, check: (device: Homey.Device, args: Args) => boolean) =>
+      this.homey.flow.getConditionCard(id).registerRunListener(async (args: Args) => check(args.device, args));
+    condition('fan_mode_is', (device, args) => device.getCapabilityValue('fan_mode') === args.mode);
+    condition('bypass_is_open', (device) => device.getCapabilityValue('bypass_status') === 'open');
+    condition('filter_is_dirty', (device) => device.getCapabilityValue('filter_dirty') === true);
     this.log('Renovent Excellent driver initialized');
   }
 

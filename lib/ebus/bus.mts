@@ -6,7 +6,7 @@
 import {
   type Connection, type ConnectionOptions, type ConnectionStatus, connect as defaultConnect,
 } from './connection.mts';
-import type { AdapterEvent } from './enhanced.mts';
+import { type AdapterEvent, HostCommand, encode } from './enhanced.mts';
 import { hex } from './escape.mts';
 import { type Request, type TxResult, type TxState, startTransaction, stepTransaction } from './master.mts';
 import { type ReceiverEvent, createReceiver } from './receiver.mts';
@@ -32,12 +32,33 @@ export type BusOptions = {
 
 export type ReadRequest = Omit<Request, 'source'>;
 
+export type BusStats = {
+  /** Requests resolved, successful and failed (after retries). */
+  ok: number,
+  failed: number,
+  /** Extra attempts after a retryable failure. */
+  retries: number,
+};
+
 export type Bus = {
   /** Queue a master-slave request; resolves with the slave's data or a failure. Never rejects. */
   request(r: ReadRequest): Promise<TxResult>,
+  /**
+   * Ask the adapter itself for info `id` (enhanced protocol INFO; no bus traffic). Resolves with
+   * the data bytes (without the length byte), or null on timeout. Never rejects.
+   */
+  info(id: number): Promise<number[] | null>,
+  /**
+   * INIT with feature bits (bit 0: additional infos, needed for `info()`). Resolves with the
+   * features the adapter confirms in RESETTED, or null on timeout. Adapter only, no bus traffic.
+   */
+  init(features: number): Promise<number | null>,
+  readonly stats: Readonly<BusStats>,
   close(): void,
   readonly connected: boolean,
 };
+
+type PendingInfo = { id: number, resolve: (d: number[] | null) => void };
 
 type Pending = { request: Request, resolve: (r: TxResult) => void, attempt: number };
 
@@ -52,6 +73,31 @@ export const createBus = (o: BusOptions): Bus => {
   const queue: Pending[] = [];
   let current: (Pending & { state: TxState, timer: NodeJS.Timeout | null }) | null = null;
   let closed = false;
+  const stats: BusStats = { ok: 0, failed: 0, retries: 0 };
+
+  // INFO requests: one at a time (a new one cuts off the previous answer), answered by INFO events.
+  const infoQueue: PendingInfo[] = [];
+  let infoCurrent: (PendingInfo & { length: number | null, data: number[], timer: NodeJS.Timeout }) | null = null;
+  const finishInfo = (data: number[] | null) => {
+    if (!infoCurrent) return;
+    clearTimeout(infoCurrent.timer);
+    infoCurrent.resolve(data);
+    infoCurrent = null;
+    setTimeout(nextInfo, 0);
+  };
+  const nextInfo = () => {
+    if (infoCurrent || closed || !connection.connected) return;
+    const pending = infoQueue.shift();
+    if (!pending) return;
+    infoCurrent = { ...pending, length: null, data: [], timer: setTimeout(() => finishInfo(null), arbitrationTimeoutMs) };
+    connection.write(encode(HostCommand.INFO, pending.id));
+  };
+  const onInfoByte = (byte: number) => {
+    if (!infoCurrent) return;
+    if (infoCurrent.length === null) infoCurrent.length = byte;
+    else infoCurrent.data.push(byte);
+    if (infoCurrent.data.length === infoCurrent.length) finishInfo(infoCurrent.data);
+  };
 
   const write = (bytes: number[]) => { if (bytes.length) connection.write(bytes); };
 
@@ -69,8 +115,10 @@ export const createBus = (o: BusOptions): Bus => {
     if (tx.timer) clearTimeout(tx.timer);
     current = null;
     if (!result.ok && result.retryable && tx.attempt < retries && connection.connected && !closed) {
+      stats.retries++;
       queue.unshift({ request: tx.request, resolve: tx.resolve, attempt: tx.attempt + 1 });
     } else {
+      if (result.ok) stats.ok++; else stats.failed++;
       tx.resolve(result);
     }
     // Give the bus a moment (and other masters a chance) before the next arbitration.
@@ -87,7 +135,11 @@ export const createBus = (o: BusOptions): Bus => {
     armTimer();
   };
 
+  let pendingInit: ((features: number | null) => void) | null = null;
+
   const onAdapterEvent = (event: AdapterEvent) => {
+    if (event.type === 'info') { onInfoByte(event.byte); return; }
+    if (event.type === 'resetted' && pendingInit) { pendingInit(event.features); pendingInit = null; }
     if (!current) return;
     const step = stepTransaction(current.request, current.state, event);
     write(step.send);
@@ -108,9 +160,10 @@ export const createBus = (o: BusOptions): Bus => {
       if (status.state !== 'connected') {
         receiver.reset();
         if (current) finish({ ok: false, error: `connection lost (${status.state})`, retryable: false });
+        finishInfo(null);
       }
       o.onStatus?.(status);
-      if (status.state === 'connected') next();
+      if (status.state === 'connected') { next(); nextInfo(); }
     },
   });
 
@@ -120,8 +173,22 @@ export const createBus = (o: BusOptions): Bus => {
       queue.push({ request: { ...r, source: master }, resolve, attempt: 0 });
       next();
     }),
+    info: (id) => new Promise((resolve) => {
+      if (closed) { resolve(null); return; }
+      infoQueue.push({ id, resolve });
+      nextInfo();
+    }),
+    init: (features) => new Promise((resolve) => {
+      if (closed || !connection.connected || pendingInit) { resolve(null); return; }
+      const timer = setTimeout(() => { pendingInit = null; resolve(null); }, arbitrationTimeoutMs);
+      pendingInit = (f) => { clearTimeout(timer); resolve(f); };
+      connection.write(encode(HostCommand.INIT, features));
+    }),
+    get stats() { return { ...stats }; },
     close() {
       closed = true;
+      finishInfo(null);
+      infoQueue.splice(0).forEach((p) => p.resolve(null));
       if (current) finish({ ok: false, error: 'bus closed', retryable: false });
       queue.splice(0).forEach((p) => p.resolve({ ok: false, error: 'bus closed', retryable: false }));
       connection.close();

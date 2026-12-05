@@ -11,12 +11,20 @@
 import {
   type Bus,
   type BusOptions,
+  type BusStats,
   type ConnectionStatus,
   type Flows,
   BYPASS_STATUS,
+  InfoId,
   RENOVENT_SLAVE,
   createBus as defaultCreateBus,
   flowsFromTelegram,
+  parseBusVoltage,
+  parseErrorHistory,
+  parseResetInfo,
+  parseTemperature,
+  parseVersion,
+  parseWifiRssi,
 } from './ebus/index.mts';
 
 export type FanMode = 0 | 1 | 2 | 3 | 4;
@@ -30,6 +38,8 @@ export type RenoventState = {
   outsideTemperature: number,
   bypass: string,
   filterDirty: boolean,
+  /** Error codes from `40 90` (empty: no error). */
+  errors: number[],
 };
 
 type StatusRead = { id: number, apply: (data: number[]) => Partial<RenoventState> | null };
@@ -47,6 +57,20 @@ export const STATUS_READS: StatusRead[] = [
   { id: 0x18, apply: (d) => { const v = u16(d); return v === null ? null : { filterDirty: v === 1 }; } },
 ];
 
+/** About the unit and the adapter; refreshed every `slowIntervalMs`. Fields are null when unknown. */
+export type Diagnostics = {
+  unitFirmware: string | null,
+  adapterFirmware: number | null,
+  wifiRssi: number | null,
+  busVoltage: { min: number, max: number } | null,
+  adapterTemperature: number | null,
+  adapterReset: { cause: string, restarts: number } | null,
+  stats: BusStats,
+};
+
+/** Per fast poll: how many of the `STATUS_READS` succeeded. */
+export type PollHealth = { ok: number, failed: number };
+
 export type MonitorOptions = {
   host: string,
   port: number,
@@ -54,7 +78,11 @@ export type MonitorOptions = {
   onStatus: (status: ConnectionStatus) => void,
   /** Failed reads (after the bus's retries). */
   onError?: (message: string) => void,
+  onHealth?: (health: PollHealth) => void,
+  onDiagnostics?: (diagnostics: Diagnostics) => void,
   pollIntervalMs?: number,
+  /** Error history, firmware and adapter info. Default 10 min. */
+  slowIntervalMs?: number,
   /** Delay between a flow change and the extra poll. */
   changeDelayMs?: number,
   /** Injectable for tests. */
@@ -63,14 +91,22 @@ export type MonitorOptions = {
 
 export type Monitor = { stop(): void };
 
+const hexId = (pbsb: string, id?: number) => `${pbsb}${id === undefined ? '' : ` ${id.toString(16).padStart(2, '0')}`}`;
+const ascii = (d: number[]) => String.fromCharCode(...d.filter((b) => b >= 0x20 && b < 0x7f)).trim();
+
 export const startMonitor = (o: MonitorOptions): Monitor => {
   const pollIntervalMs = o.pollIntervalMs ?? 60_000;
+  const slowIntervalMs = o.slowIntervalMs ?? 10 * 60_000;
   const changeDelayMs = o.changeDelayMs ?? 1_000;
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   let polling = false;
   let pollAgain = false;
   let lastFlows: Flows | null = null;
+  /** INIT (feature bit 0, for INFO) is sent once per connection, before the first poll. */
+  let initialized = false;
+  let lastSlowAt = -Infinity;
+  let unitFirmware: string | null = null;
 
   const schedule = (ms: number) => {
     if (stopped) return;
@@ -78,19 +114,71 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     timer = setTimeout(() => { timer = null; void poll(); }, ms);
   };
 
+  const read = async (secondary: number, data: number[]) =>
+    bus.request({ target: RENOVENT_SLAVE, primary: 0x40, secondary, data });
+
+  const fastPoll = async () => {
+    const health: PollHealth = { ok: 0, failed: 0 };
+    for (const status of STATUS_READS) {
+      if (stopped || !bus.connected) return;
+      const result = await read(0x22, [status.id]);
+      if (stopped) return;
+      const update = result.ok ? status.apply(result.data) : null;
+      if (update) { health.ok++; o.onUpdate(update); continue; }
+      health.failed++;
+      o.onError?.(`${hexId('40 22', status.id)}: ${result.ok ? 'unexpected answer' : result.error}`);
+    }
+    o.onHealth?.(health);
+  };
+
+  const slowPoll = async () => {
+    const errors = await read(0x90, []);
+    if (stopped) return;
+    const codes = errors.ok ? parseErrorHistory(errors.data) : null;
+    if (codes) o.onUpdate({ errors: codes });
+    else o.onError?.(`${hexId('40 90')}: ${errors.ok ? 'unexpected answer' : errors.error}`);
+
+    if (unitFirmware === null) {
+      const firmware = await read(0x22, [0x00]);
+      if (stopped) return;
+      if (firmware.ok) unitFirmware = ascii(firmware.data) || null;
+    }
+
+    const info = async <T,>(id: number, parse: (d: number[]) => T | null) => {
+      const data = await bus.info(id);
+      return data ? parse(data) : null;
+    };
+    const version = await info(InfoId.VERSION, parseVersion);
+    const wifiRssi = await info(InfoId.WIFI, parseWifiRssi);
+    const busVoltage = await info(InfoId.BUS_VOLTAGE, parseBusVoltage);
+    const adapterTemperature = await info(InfoId.HW_TEMPERATURE, parseTemperature);
+    const adapterReset = await info(InfoId.RESET_INFO, parseResetInfo);
+    if (stopped) return;
+    o.onDiagnostics?.({
+      unitFirmware,
+      adapterFirmware: version?.version ?? null,
+      wifiRssi,
+      busVoltage,
+      adapterTemperature,
+      adapterReset,
+      stats: bus.stats,
+    });
+  };
+
   const poll = async () => {
     if (stopped) return;
     if (polling) { pollAgain = true; return; }
     polling = true;
     try {
-      for (const read of STATUS_READS) {
-        if (stopped || !bus.connected) return;
-        const result = await bus.request({ target: RENOVENT_SLAVE, primary: 0x40, secondary: 0x22, data: [read.id] });
-        if (stopped) return;
-        if (!result.ok) { o.onError?.(`40 22 ${read.id.toString(16).padStart(2, '0')}: ${result.error}`); continue; }
-        const update = read.apply(result.data);
-        if (update) o.onUpdate(update);
-        else o.onError?.(`40 22 ${read.id.toString(16).padStart(2, '0')}: unexpected answer`);
+      if (!bus.connected) return;
+      if (!initialized) {
+        initialized = true;
+        if ((await bus.init(0x01)) === null) o.onError?.('INIT: no answer from the adapter');
+      }
+      await fastPoll();
+      if (!stopped && bus.connected && Date.now() - lastSlowAt >= slowIntervalMs) {
+        lastSlowAt = Date.now();
+        await slowPoll();
       }
     } finally {
       polling = false;
@@ -112,6 +200,7 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     },
     onStatus: (status) => {
       if (stopped) return;
+      if (status.state !== 'connected') { initialized = false; lastSlowAt = -Infinity; }
       o.onStatus(status);
       if (status.state === 'connected') schedule(0);
     },

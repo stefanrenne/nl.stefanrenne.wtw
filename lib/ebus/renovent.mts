@@ -103,3 +103,11 @@ export const flowsFromTelegram = (t: Telegram): Flows | null => {
   if (!t.master.crcOk || d.length !== 4) return null;
   return { supply: (d[0] << 8) | d[1], exhaust: (d[2] << 8) | d[3] };
 };
+
+/**
+ * `40 90` (ErrorHistory): 18 bytes. Live with no error: `03` followed by 17 zero bytes, the same
+ * as the Renovent 300 notes ("no error, no filter message"). Taken as: a header byte, then error
+ * codes, 0 = empty slot. Not yet confirmed with a real error.
+ */
+export const parseErrorHistory = (d: readonly number[]): number[] | null =>
+  d.length >= 2 ? d.slice(1).filter((b) => b !== 0) : null;

@@ -64,7 +64,7 @@ describe('capabilities', () => {
   });
 
   it('only uses capabilities the app defines, or known system ones; sub-capabilities have a title', () => {
-    const SYSTEM = ['measure_temperature'];
+    const SYSTEM = ['measure_temperature', 'alarm_generic'];
     const defined = [...SYSTEM, ...fs.readdirSync('.homeycompose/capabilities').map((f) => f.replace(/\.json$/, ''))];
     for (const driver of fs.readdirSync('drivers')) {
       const compose = json(`drivers/${driver}/driver.compose.json`);

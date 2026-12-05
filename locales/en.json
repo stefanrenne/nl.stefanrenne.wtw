@@ -22,5 +22,12 @@
     "2": "Mode 2",
     "3": "Mode 3",
     "4": "Auto"
+  },
+  "diagnostics": {
+    "unknown": "Unknown"
+  },
+  "warnings": {
+    "no_answer": "The unit doesn't answer read requests; only the air flow is up to date.",
+    "weak_wifi": "Weak Wi-Fi signal at the eBUS adapter (__rssi__ dBm)."
   }
 }

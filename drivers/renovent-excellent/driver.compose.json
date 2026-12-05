@@ -11,7 +11,8 @@
     "measure_temperature.inside",
     "measure_temperature.outside",
     "bypass_status",
-    "filter_dirty"
+    "filter_dirty",
+    "alarm_generic"
   ],
   "capabilitiesOptions": {
     "measure_temperature.inside": {
@@ -24,6 +25,12 @@
       "title": {
         "en": "Outside temperature",
         "nl": "Buitentemperatuur"
+      }
+    },
+    "alarm_generic": {
+      "title": {
+        "en": "Error",
+        "nl": "Storing"
       }
     }
   },

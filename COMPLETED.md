@@ -31,3 +31,15 @@ Finished items from `TODO.md`, with the context worth keeping.
     once, and we must not send a SYN after our ACK.
   - The maintainer's "stand 1 = 50 m³/h" from the first observation was position 0 (absent): the
     flows per mode are 50 / 100 / 200 / 300.
+
+- **Conditions, warnings, diagnostics and the error alarm** (2026-12-05, 0.3.0).
+  - Conditions "Fan mode is", "Bypass is open", "Filter is dirty".
+  - Warning (instead of unavailable) when the unit answers no read while the flows still come in;
+    warning for Wi-Fi below −80 dBm.
+  - Adapter diagnostics with INIT + INFO. Gotcha: **the adapter answers INFO only after
+    `INIT 0x01`** (feature bit 0); the Wi-Fi answer is one byte, not two.
+  - `40 90` error list → `alarm_generic` + trigger "The unit reports an error". Gotcha: the answer
+    has 18 data bytes, more than the 16 the eBUS spec allows, so `MAX_NN` is 32.
+  - Explored live but not built: the filter counters read 0 and the warning-days parameter is not
+    supported (see TODO); the model code reads 29, which the config doesn't know; no humidity
+    sensor.

@@ -59,7 +59,29 @@ Timeouts: 1 s for arbitration, 300 ms for any later step. Retryable failures (lo
 timeout, collision, NAK) are retried twice. Measured live: 130–500 ms per read, ~7–10 ms per symbol
 round trip, the bus allows ~41 ms of silence before the SYN generator steps in.
 
-Only reads are sent: `40 22 <id>` and `40 50 <id>`, approved by the maintainer on 2026-12-05.
+Only reads are sent: `40 22 <id>`, `40 50 <id>` and `40 90`, approved by the maintainer on
+2026-12-05.
+
+`MAX_NN` is 32, not the 16 of the eBUS spec: the Renovent answers `40 90` with 18 data bytes.
+
+## Adapter INIT and INFO (adapter only, no bus traffic)
+
+`Bus.init(features)` sends `INIT` and resolves with the features from `RESETTED`; `Bus.info(id)`
+sends `INFO` and collects the answer (a length byte, then the data). **INFO is only answered after
+`INIT 0x01`** (feature bit 0, additional infos); before that the adapter stays silent. The monitor
+sends `INIT 0x01` once per connection, before its first poll (a RESETTED during a transaction
+would abort it). Parsers in `adapterInfo.mts`.
+
+| INFO | Live answer | Meaning |
+|---|---|---|
+| 00 version | 01 01 6B 09 0B 01 6B 09 | version 1, features 1, checksum, jumpers 0x0B (enhanced, high speed, Wi-Fi), bootloader 1 |
+| 01 HW id | D4 05 92 14 8F 5C 58 01 00 | |
+| 02 HW config | 00 00 3F | |
+| 03 temperature | 00 2F | 47 °C |
+| 04 supply voltage | 00 00 | unknown |
+| 05 bus voltage | F0 8B | max 24.0 V, min 13.9 V |
+| 06 reset info | 01 00 | power-on, 0 restarts |
+| 07 Wi-Fi | CF | −49 dBm (**one byte**, the spec says two) |
 
 ## Live readings (2026-12-05)
 
@@ -72,6 +94,16 @@ Only reads are sent: `40 22 <id>` and `40 50 <id>`, approved by the maintainer o
 | 40 22 0E | 00 04 | bypass closed |
 | 40 22 18 | 00 00 | filter clean |
 | 40 50 21 / 01 / 02 / 03 | 50 / 100 / 200 / 300 (+ min, max, step, default) | flow per mode (absent, 1, 2, 3): factory defaults |
+| 40 22 00 SoftwareVersion | `S1.04.02 0001` (ASCII) | unit firmware |
+| 40 22 02 / 03 | 04 29 / 05 A9 | supply 1065 rpm, exhaust 1449 rpm |
+| 40 22 04 DipswitchValue | 00 1D | 29: **not in the config's model table**, so no model check |
+| 40 22 0F / 10 / 11 / 16 | 01 / 00 / 01 / 01 | preheater off, 0 %, constant flow, no frost |
+| 40 22 20 RelativeHumidity | (empty) | no humidity sensor |
+| 40 50 1C FilterMaximumFlow | 01 B0 … | 432 (×1000 m³) |
+| 40 50 22 / 23 TotalFilterDays / Flow | 00 00 … | 0 days, 0 m³: unclear whether the counter runs on this unit |
+| 40 50 24 / 25 | 5F 8B … / 32 02 … | operating time 24459 (×5 h?), total flow 12802 (×1000 m³?): units unverified |
+| 40 50 45 FilterDaysBeforeWarning | FF ×10 | not supported on this unit |
+| 40 90 ErrorHistory | 03 + 17 × 00 | no errors (same as the Renovent 300 notes) |
 
 `40 50` answers are 10 bytes: value, min, max, step, default (u16 BE each).
 

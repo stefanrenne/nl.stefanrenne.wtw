@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.stefanrenne.wtw",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "platforms": [
@@ -89,6 +89,128 @@
             "filter": "driver_id=renovent-excellent"
           }
         ]
+      },
+      {
+        "id": "unit_error",
+        "title": {
+          "en": "The unit reports an error",
+          "nl": "De unit meldt een storing"
+        },
+        "hint": {
+          "en": "Fires when the unit's error list gets an error, or other errors. The codes are the unit's own; see the Brink installation manual.",
+          "nl": "Gaat af wanneer de foutenlijst van de unit een storing krijgt, of andere storingen. De codes zijn die van de unit zelf; zie de installatiehandleiding van Brink."
+        },
+        "tokens": [
+          {
+            "name": "codes",
+            "type": "string",
+            "title": {
+              "en": "Error codes",
+              "nl": "Foutcodes"
+            },
+            "example": "12"
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "fan_mode_is",
+        "title": {
+          "en": "Fan mode !{{is|is not}}",
+          "nl": "Ventilatiestand !{{is|is niet}}"
+        },
+        "titleFormatted": {
+          "en": "Fan mode !{{is|is not}} [[mode]]",
+          "nl": "Ventilatiestand !{{is|is niet}} [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "0",
+                "title": {
+                  "en": "Absent",
+                  "nl": "Afwezig"
+                }
+              },
+              {
+                "id": "1",
+                "title": {
+                  "en": "Mode 1",
+                  "nl": "Stand 1"
+                }
+              },
+              {
+                "id": "2",
+                "title": {
+                  "en": "Mode 2",
+                  "nl": "Stand 2"
+                }
+              },
+              {
+                "id": "3",
+                "title": {
+                  "en": "Mode 3",
+                  "nl": "Stand 3"
+                }
+              },
+              {
+                "id": "4",
+                "title": {
+                  "en": "Auto",
+                  "nl": "Auto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bypass_is_open",
+        "title": {
+          "en": "Bypass !{{is|is not}} open",
+          "nl": "Bypass !{{is|is niet}} open"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      },
+      {
+        "id": "filter_is_dirty",
+        "title": {
+          "en": "Filter !{{is|is not}} dirty",
+          "nl": "Filter !{{is|is niet}} vervuild"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
       }
     ]
   },
@@ -106,7 +228,8 @@
         "measure_temperature.inside",
         "measure_temperature.outside",
         "bypass_status",
-        "filter_dirty"
+        "filter_dirty",
+        "alarm_generic"
       ],
       "capabilitiesOptions": {
         "measure_temperature.inside": {
@@ -119,6 +242,12 @@
           "title": {
             "en": "Outside temperature",
             "nl": "Buitentemperatuur"
+          }
+        },
+        "alarm_generic": {
+          "title": {
+            "en": "Error",
+            "nl": "Storing"
           }
         }
       },
@@ -176,6 +305,82 @@
               "value": 9999,
               "min": 1,
               "max": 65535
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Diagnostics",
+            "nl": "Diagnose"
+          },
+          "children": [
+            {
+              "id": "unit_firmware",
+              "type": "label",
+              "label": {
+                "en": "Unit firmware",
+                "nl": "Firmware unit"
+              },
+              "value": ""
+            },
+            {
+              "id": "adapter_wifi",
+              "type": "label",
+              "label": {
+                "en": "Adapter Wi-Fi signal",
+                "nl": "Wifi-signaal adapter"
+              },
+              "value": ""
+            },
+            {
+              "id": "adapter_bus_voltage",
+              "type": "label",
+              "label": {
+                "en": "eBUS voltage",
+                "nl": "eBUS-spanning"
+              },
+              "value": ""
+            },
+            {
+              "id": "adapter_temperature",
+              "type": "label",
+              "label": {
+                "en": "Adapter temperature",
+                "nl": "Temperatuur adapter"
+              },
+              "value": ""
+            },
+            {
+              "id": "adapter_firmware",
+              "type": "label",
+              "label": {
+                "en": "Adapter firmware",
+                "nl": "Firmware adapter"
+              },
+              "value": ""
+            },
+            {
+              "id": "adapter_reset",
+              "type": "label",
+              "label": {
+                "en": "Last adapter restart",
+                "nl": "Laatste herstart adapter"
+              },
+              "value": ""
+            },
+            {
+              "id": "reads",
+              "type": "label",
+              "label": {
+                "en": "Reads ok / failed / retries",
+                "nl": "Uitlezingen gelukt / mislukt / herhaald"
+              },
+              "value": "",
+              "hint": {
+                "en": "Since the app started. Many retries point to a weak connection between the adapter and the network.",
+                "nl": "Sinds de app is gestart. Veel herhalingen wijzen op een zwakke verbinding tussen de adapter en het netwerk."
+              }
             }
           ]
         }

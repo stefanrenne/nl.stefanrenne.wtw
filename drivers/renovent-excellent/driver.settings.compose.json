@@ -31,5 +31,81 @@
         "max": 65535
       }
     ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Diagnostics",
+      "nl": "Diagnose"
+    },
+    "children": [
+      {
+        "id": "unit_firmware",
+        "type": "label",
+        "label": {
+          "en": "Unit firmware",
+          "nl": "Firmware unit"
+        },
+        "value": ""
+      },
+      {
+        "id": "adapter_wifi",
+        "type": "label",
+        "label": {
+          "en": "Adapter Wi-Fi signal",
+          "nl": "Wifi-signaal adapter"
+        },
+        "value": ""
+      },
+      {
+        "id": "adapter_bus_voltage",
+        "type": "label",
+        "label": {
+          "en": "eBUS voltage",
+          "nl": "eBUS-spanning"
+        },
+        "value": ""
+      },
+      {
+        "id": "adapter_temperature",
+        "type": "label",
+        "label": {
+          "en": "Adapter temperature",
+          "nl": "Temperatuur adapter"
+        },
+        "value": ""
+      },
+      {
+        "id": "adapter_firmware",
+        "type": "label",
+        "label": {
+          "en": "Adapter firmware",
+          "nl": "Firmware adapter"
+        },
+        "value": ""
+      },
+      {
+        "id": "adapter_reset",
+        "type": "label",
+        "label": {
+          "en": "Last adapter restart",
+          "nl": "Laatste herstart adapter"
+        },
+        "value": ""
+      },
+      {
+        "id": "reads",
+        "type": "label",
+        "label": {
+          "en": "Reads ok / failed / retries",
+          "nl": "Uitlezingen gelukt / mislukt / herhaald"
+        },
+        "value": "",
+        "hint": {
+          "en": "Since the app started. Many retries point to a weak connection between the adapter and the network.",
+          "nl": "Sinds de app is gestart. Veel herhalingen wijzen op een zwakke verbinding tussen de adapter en het netwerk."
+        }
+      }
+    ]
   }
 ]

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flowsFromTelegram, parseSegment, probe } from '../lib/ebus/index.mts';
-import { STATUS_READS, type RenoventState, startMonitor } from '../lib/renoventMonitor.mts';
+import {
+  type Diagnostics, type PollHealth, type RenoventState, STATUS_READS, startMonitor,
+} from '../lib/renoventMonitor.mts';
 import { OBSERVED, block, fakeAdapter, renoventSlave, syn, waitFor } from './helpers.mts';
 
 const cleanups: (() => unknown)[] = [];
@@ -70,13 +72,15 @@ describe('STATUS_READS', () => {
 describe('startMonitor', () => {
   const LIVE = { 0x01: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0 };
 
-  const setup = async (values: Record<number, number> = LIVE, pollIntervalMs = 60_000) => {
+  const setup = async (values: Record<number, number> = LIVE, pollIntervalMs = 60_000, errorCodes: number[] = []) => {
     const slaveValues = { ...values };
-    const adapter = await fakeAdapter({ slave: renoventSlave(slaveValues) });
+    const adapter = await fakeAdapter({ slave: renoventSlave(slaveValues, errorCodes) });
     cleanups.push(adapter.close);
     const state: Partial<RenoventState> = {};
     const statuses: string[] = [];
     const errors: string[] = [];
+    const health: PollHealth[] = [];
+    const diagnostics: Diagnostics[] = [];
     const monitor = startMonitor({
       host: adapter.host,
       port: adapter.port,
@@ -85,28 +89,56 @@ describe('startMonitor', () => {
       onUpdate: (u) => Object.assign(state, u),
       onStatus: (s) => statuses.push(s.state),
       onError: (m) => errors.push(m),
+      onHealth: (h) => health.push(h),
+      onDiagnostics: (d) => diagnostics.push(d),
     });
     cleanups.push(() => monitor.stop());
-    return { adapter, state, statuses, errors, monitor, slaveValues };
+    return { adapter, state, statuses, errors, monitor, slaveValues, health, diagnostics };
   };
 
-  it('polls all values right after connecting', async () => {
-    const { adapter, state } = await setup();
-    await waitFor(() => state.filterDirty !== undefined);
+  it('sends INIT, polls all values, then the error list, firmware and adapter info', async () => {
+    const { adapter, state, diagnostics, health } = await setup();
+    await waitFor(() => diagnostics.length === 1);
+    expect(adapter.inits).toBe(1);
     expect(state).toEqual({
-      fanMode: 1, insideTemperature: 19.2, outsideTemperature: 10.8, bypass: 'closed', filterDirty: false,
+      fanMode: 1, insideTemperature: 19.2, outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
     });
-    expect(adapter.requests.map((r) => r.data[0])).toEqual([0x01, 0x07, 0x08, 0x0e, 0x18]);
+    expect(adapter.requests.map((r) => `${r.secondary.toString(16)} ${r.data.join(',')}`))
+      .toEqual(['22 1', '22 7', '22 8', '22 14', '22 24', '90 ', '22 0']);
+    // Firmware is read once per monitor.
+    expect(health).toEqual([{ ok: 5, failed: 0 }]);
+    expect(diagnostics[0]).toEqual({
+      unitFirmware: 'S1.04.02 0001',
+      adapterFirmware: 1,
+      wifiRssi: -49,
+      busVoltage: { max: 24, min: 13.9 },
+      adapterTemperature: 47,
+      adapterReset: { cause: 'power-on', restarts: 0 },
+      stats: { ok: 7, failed: 0, retries: 0 },
+    });
+  });
+
+  it('reports error codes from 40 90', async () => {
+    const { state } = await setup(LIVE, 60_000, [0x0c]);
+    await waitFor(() => state.errors !== undefined);
+    expect(state.errors).toEqual([0x0c]);
+  });
+
+  it('reads the slow values only every slowIntervalMs', async () => {
+    const { adapter } = await setup(LIVE, 30);
+    await waitFor(() => adapter.requests.filter((r) => r.secondary === 0x22 && r.data[0] === 0x01).length >= 3);
+    expect(adapter.requests.filter((r) => r.secondary === 0x90)).toHaveLength(1);
   });
 
   it('reports the flows from 40A0 and polls again when they change', async () => {
-    const { adapter, state, slaveValues } = await setup();
-    await waitFor(() => adapter.requests.length === 5);
+    const { adapter, state, slaveValues, diagnostics } = await setup();
+    await waitFor(() => diagnostics.length === 1);
+    const before = adapter.requests.length;
     adapter.send(syn(OBSERVED.stand1));
     await waitFor(() => state.supplyFlow === 50);
     adapter.send(syn(OBSERVED.stand1)); // same flows: no extra poll
     await new Promise((r) => setTimeout(r, 50));
-    expect(adapter.requests).toHaveLength(5);
+    expect(adapter.requests).toHaveLength(before);
 
     slaveValues[0x01] = 3;
     adapter.send(syn(OBSERVED.stand3));
@@ -120,9 +152,10 @@ describe('startMonitor', () => {
   });
 
   it('reports failed reads and carries on', async () => {
-    const { state, errors } = await setup({ 0x01: 2, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4 });
-    await waitFor(() => errors.length === 1, 3_000);
+    const { state, errors, health } = await setup({ 0x01: 2, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4 });
+    await waitFor(() => health.length === 1, 3_000);
     expect(errors[0]).toBe('40 22 18: timeout in ack');
+    expect(health).toEqual([{ ok: 4, failed: 1 }]);
     expect(state.fanMode).toBe(2);
   });
 

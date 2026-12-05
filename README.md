@@ -25,12 +25,20 @@ in the device settings.
 | Outside temperature | °C | every minute |
 | Bypass | open, closed, opening, closing, … | every minute |
 | Filter dirty | yes/no | every minute |
+| Error | yes/no, from the unit's error list | every 10 minutes |
 
 Flow cards (triggers):
 
 - **The fan mode changed**, with the tokens *Mode* (0 = absent … 3, 4 = auto) and *Mode name*.
   Also fires when the mode was changed with the wall switch.
 - **The filter became dirty**.
+- **The unit reports an error**, with the token *Error codes*.
+
+Flow cards (conditions): **Fan mode is …**, **Bypass is open**, **Filter is dirty**.
+
+The device settings show diagnostics: the firmware of the unit and the adapter, the adapter's
+Wi-Fi signal, the eBUS voltage, and how many reads succeeded. The device shows a warning when the
+Wi-Fi signal is weak, or when the unit stops answering while the air flow still comes in.
 
 The app reads these values by sending read requests on the bus as an extra eBUS master (address
 0x31). It does not change any setting of the unit.

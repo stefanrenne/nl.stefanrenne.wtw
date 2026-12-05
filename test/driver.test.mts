@@ -51,3 +51,20 @@ describe('pairing', () => {
     expect(probed).toEqual([]);
   });
 });
+
+describe('flow conditions', () => {
+  it('checks fan mode, bypass and filter on the device', async () => {
+    const homey = fakeHomey();
+    const Ctor = RenoventDriver as unknown as new (homey: unknown) => RenoventDriver;
+    await new Ctor(homey).onInit();
+    const values: Record<string, unknown> = { fan_mode: '2', bypass_status: 'open', filter_dirty: false };
+    const device = { getCapabilityValue: (id: string) => values[id] };
+    const run = (id: string, args: object = {}) => homey.conditions.get(id)!({ device, ...args });
+    expect(await run('fan_mode_is', { mode: '2' })).toBe(true);
+    expect(await run('fan_mode_is', { mode: '3' })).toBe(false);
+    expect(await run('bypass_is_open')).toBe(true);
+    expect(await run('filter_is_dirty')).toBe(false);
+    values.bypass_status = 'closing';
+    expect(await run('bypass_is_open')).toBe(false);
+  });
+});

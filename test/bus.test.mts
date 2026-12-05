@@ -68,3 +68,30 @@ describe('bus', () => {
     expect(await pending).toMatchObject({ ok: false, error: 'bus closed' });
   });
 });
+
+describe('bus: adapter INIT and INFO', () => {
+  it('asks INFO after INIT, without bus traffic', async () => {
+    const { adapter, bus } = await setup();
+    expect(await bus.init(0x01)).toBe(0x01);
+    expect(await bus.info(0x07)).toEqual([0xcf]);
+    expect(await bus.info(0x05)).toEqual([0xf0, 0x8b]);
+    expect(adapter.requests).toEqual([]);
+  });
+
+  it('times out on an INFO the adapter does not answer', async () => {
+    const adapter = await fakeAdapter({ slave: renoventSlave({}) });
+    cleanups.push(adapter.close);
+    const bus = createBus({ host: adapter.host, port: adapter.port, arbitrationTimeoutMs: 50 });
+    cleanups.push(() => bus.close());
+    await waitFor(() => bus.connected);
+    expect(await bus.info(0x07)).toBeNull(); // no INIT yet
+  });
+
+  it('counts ok, failed and retried requests', async () => {
+    const { adapter, bus } = await setup();
+    adapter.control.loseNext = 1;
+    await bus.request(READ_FAN_MODE);
+    await bus.request({ ...READ_FAN_MODE, data: [0x55] });
+    expect(bus.stats).toEqual({ ok: 1, failed: 1, retries: 3 });
+  });
+});

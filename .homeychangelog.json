@@ -6,5 +6,9 @@
   "0.2.0": {
     "en": "Shows the fan mode, inside and outside temperature, bypass and filter status, with triggers for a fan mode change and a dirty filter.",
     "nl": "Toont de ventilatiestand, binnen- en buitentemperatuur, bypass en filterstatus, met triggers voor een andere ventilatiestand en een vervuild filter."
+  },
+  "0.3.0": {
+    "en": "Adds conditions for the fan mode, bypass and filter, an error alarm with a trigger, and diagnostics in the device settings. The device now warns when the unit stops answering or the adapter has a weak Wi-Fi signal.",
+    "nl": "Voegt condities toe voor de ventilatiestand, bypass en filter, een storingsmelding met trigger, en diagnose-informatie in de apparaatinstellingen. Het apparaat waarschuwt nu wanneer de unit niet meer antwoordt of de adapter een zwak wifi-signaal heeft."
   }
 }

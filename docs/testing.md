@@ -14,6 +14,7 @@ which also covers `lib/` and `bin/`), then runs vitest.
 | `receiver.test.mts` | the whole pipeline from adapter bytes, chunking independence, live captures |
 | `master.test.mts` | the transaction state machine: one symbol per echo, SEND pairs, NAK repeats, bad CRC, collisions, lost arbitration |
 | `bus.test.mts` | `createBus` against the fake adapter and slave: reads, queueing, retries, timeouts, own telegram in the log |
+| `adapterInfo.test.mts` | INFO parsers and `40 90` with the live answers, the 18-byte response |
 | `monitor.test.mts` | `flowsFromTelegram`, `probe`, `STATUS_READS` (live answers), `startMonitor` polling and flow-change polling |
 | `device.test.mts` | the device with a stub monitor (availability, capability mapping, triggers, migration, settings) and once end to end |
 | `driver.test.mts` | `parseAdapter` and the pair handlers (probe stubbed) |
@@ -35,11 +36,13 @@ the test when and in which fan mode a capture was made. `capture-idle.bin`: 2026
 - `fakeAdapter({ slave })`: a TCP server on 127.0.0.1 that plays the adapter. `send(symbols)` writes
   bus symbols in the enhanced protocol; `dropClients()` simulates a lost link. With `slave` it also
   plays arbitration and a slave: START → STARTED, an echo per SEND, then ACK + the slave's answer
-  (`renoventSlave(values)` answers `40 22` reads). `control.loseNext` makes arbitration fail.
+  (`renoventSlave(values, errorCodes)` answers `40 22` reads, the firmware `40 22 00` and `40 90`).
+  It answers INIT and, after an INIT, INFO with `LIVE_INFO`. `control.loseNext` makes arbitration
+  fail.
   `requests` lists what the slave was asked. Remember to `send([0xaa])` once: the framer only starts
   after a SYN.
-- `fakeHomey()`: `homey.__` returning the key plus its tokens, and `flow.getDeviceTriggerCard`
-  recording into `triggered`.
+- `fakeHomey()`: `homey.__` returning the key plus its tokens, `flow.getDeviceTriggerCard`
+  recording into `triggered`, and `flow.getConditionCard` collecting run listeners in `conditions`.
 - `waitFor(check)`: polls until a condition holds (2 s default).
 
 `test/mocks/homey.mts` stands in for the `homey` module (aliased in `vitest.config.mjs`): `Device`

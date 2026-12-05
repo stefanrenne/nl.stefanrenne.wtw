@@ -18,6 +18,10 @@ Driver `renovent-excellent` (`drivers/renovent-excellent/`), class `fan`, connec
 `host` (text) and `port` (number, 9999). Changing either restarts the connection with the new
 values (`onSettings`); other changes don't touch it.
 
+Group "Diagnostics", read-only labels written by the device: `unit_firmware`, `adapter_wifi`,
+`adapter_bus_voltage`, `adapter_temperature`, `adapter_firmware`, `adapter_reset`, `reads` (ok /
+failed / retries since the app started).
+
 ## Runtime
 
 The device wraps `startMonitor()` (`lib/renoventMonitor.mts`, no Homey imports). The monitor owns
@@ -28,7 +32,12 @@ a `createBus()` (connection with reconnect and 10 s idle watchdog, passive recei
 - reads the `40 22` values in `STATUS_READS` (fan mode, inside and outside temperature, bypass,
   filter) right after connecting, every 60 s, and 1 s after the flows change (a new fan mode
   shows up as new flows first, so a mode change reaches Homey within a few seconds);
-- reports failed reads through `onError` (the device logs them) and carries on.
+- reports failed reads through `onError` (the device logs them) and carries on, and after each
+  poll how many reads succeeded (`onHealth`);
+- every 10 min (and right after connecting) also reads `40 90` (error list), once `40 22 00`
+  (unit firmware), and asks the adapter for INFO (firmware, Wi-Fi, bus voltage, temperature, last
+  restart), reported with the bus statistics through `onDiagnostics`. Before the first poll of a
+  connection it sends `INIT 0x01`, without which the adapter doesn't answer INFO.
 
 | Monitor event | Device |
 |---|---|
@@ -36,6 +45,10 @@ a `createBus()` (connection with reconnect and 10 s idle watchdog, passive recei
 | `connected` | available |
 | `disconnected` (reason) | unavailable `errors.disconnected`; the monitor retries by itself |
 | update | the capabilities in `CAPABILITIES`, written only when the value changes; triggers below |
+| health: 0 ok, ≥ 1 failed | warning `warnings.no_answer` (stays available: the flows still arrive); cleared by the next poll with an answer |
+| diagnostics | the label settings in the "Diagnostics" group (`diagnosticsSettings()`); warning `warnings.weak_wifi` below −80 dBm |
+
+Warnings from both sources are shown together.
 
 `onDeleted` / `onUninit` stop the monitor; after `stop()` it reports nothing more. `onInit` adds
 capabilities a device lacks (devices paired with 0.1.0 had only the two flows).
@@ -54,6 +67,7 @@ disable the app first.
 | `measure_temperature.outside` | °C | `40 22 08` / 10 |
 | `bypass_status` | enum: initializing, opening, closing, open, closed, error, calibrating | `40 22 0E` |
 | `filter_dirty` | boolean, insights | `40 22 18` |
+| `alarm_generic` (title "Error") | boolean | `40 90`: true when the list has codes |
 
 Custom capability icons are in `assets/capabilities/` (filled shapes only).
 
@@ -63,8 +77,16 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 |---|---|---|
 | `fan_mode_changed` (trigger) | the fan mode capability changes to another value; not for the first value of a new device, but yes for a change while the app was off | `mode` (0–4), `name` (locale `fan_mode.<n>`) |
 | `filter_dirty` (trigger) | `filter_dirty` goes from false to true | none |
+| `unit_error` (trigger) | the error list goes from empty to codes, or the codes change; not for errors already there before an app restart | `codes` ("12, 18") |
+| `fan_mode_is` (condition) | `fan_mode` equals the chosen mode (dropdown 0–4) | |
+| `bypass_is_open` (condition) | `bypass_status` is `open` (not opening/closing) | |
+| `filter_is_dirty` (condition) | `filter_dirty` is true | |
+
+Condition run listeners are registered in `driver.mts` `onInit`.
 
 ## Known issues
 
+- The `40 90` format is inferred from an answer without errors; the meaning of the codes is not
+  verified yet.
 - The fan mode can't be set yet: that needs the `40 A1` write, which waits for the maintainer's
   approval. No boost action yet either.

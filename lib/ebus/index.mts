@@ -8,4 +8,5 @@ export * from './connection.mts';
 export * from './renovent.mts';
 export * from './master.mts';
 export * from './bus.mts';
+export * from './adapterInfo.mts';
 export * from './format.mts';

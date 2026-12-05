@@ -40,8 +40,9 @@ why the code uses **erasable TypeScript only** (no `enum`, parameter properties 
 
 ## Safety: what may go on the bus
 
-- **Read requests are approved** (2026-12-05): `40 22 <id>` and `40 50 <id>` as master 0x31.
-  `bin/ebus-read.mts` refuses any other PB/SB; keep it that way. The listener
+- **Read requests are approved** (2026-12-05): `40 22 <id>`, `40 50 <id>` and `40 90` as master
+  0x31. `bin/ebus-read.mts` refuses any other PB/SB; keep it that way. Adapter-only commands
+  (`INIT`, `INFO`) put nothing on the bus and are fine. The listener
   (`bin/ebus-listen.mts`) never writes, not even to the adapter.
 - **Never send installer-parameter writes** (PB/SB `40 80`: flows, bypass settings, addresses,
   Modbus, …) or a factory reset (`40 FF`) without the maintainer's **explicit approval** for that
@@ -57,7 +58,8 @@ the same change.** A change is not done until `npm test` and `npm run lint` pass
 add a test that fails without the fix and name it with the regression commit, for example
 `(regression <hash>)`. When you fix a bug that has an `it.todo(...)`, replace the todo with a real
 test. Put tests in the file that matches the layer you changed: `test/crc.test.mts` (CRC),
-`test/master.test.mts` (the transaction state machine), `test/bus.test.mts` (`createBus` against
+`test/master.test.mts` (the transaction state machine), `test/adapterInfo.test.mts` (INFO and
+`40 90` parsers), `test/bus.test.mts` (`createBus` against
 the fake adapter and slave),
 `test/enhanced.test.mts` (enhanced protocol), `test/telegram.test.mts` (framer, addresses,
 `parseSegment`), `test/renovent.test.mts` (message decoding), `test/receiver.test.mts` (the whole
@@ -160,19 +162,24 @@ When finishing a feature, check both before committing.
     our ACK, and **no SYN** (docs/ebus.md "Active master" explains each of these live findings).
   - `bus.mts`: `createBus()`: connection + receiver + a queue of requests run through
     `master.mts`, with timeouts (1 s arbitration, 300 ms per step) and two retries. Refuses 0x77
-    and non-master addresses as its own address.
+    and non-master addresses as its own address. Also `init()` / `info()` for the adapter itself
+    (INFO needs `INIT 0x01` first) and `stats` (ok / failed / retries).
+  - `adapterInfo.mts`: parsers for the INFO answers (version, Wi-Fi RSSI, bus voltage, …).
   - `format.mts`: one-line rendering of events for the CLI and logs.
 - **`bin/ebus-listen.mts`**: the read-only listener CLI on top of `lib/ebus/`.
 - **`lib/renoventMonitor.mts`** (no Homey imports) owns one `createBus()` and turns the bus into
   `RenoventState` updates: flows from `40 A0`, and the `STATUS_READS` (`40 22`) right after
-  connecting, every 60 s and 1 s after the flows change. After `stop()` it reports nothing.
+  connecting, every 60 s and 1 s after the flows change; every 10 min the error list (`40 90`),
+  the unit firmware and the adapter diagnostics (after `INIT 0x01`). After `stop()` it reports
+  nothing.
 - **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
   the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
   host/port as settings.
 - **`drivers/renovent-excellent/device.mts`**: a thin wrapper around `startMonitor()`. Connection
   status → availability; state → the capabilities in `CAPABILITIES` (only on change), firing
-  `fan_mode_changed` and `filter_dirty`; host/port settings change → restart; adds missing
-  capabilities on init. `probe` and `startMonitor` are injectable fields for tests.
+  `fan_mode_changed`, `filter_dirty` and `unit_error`; poll health and Wi-Fi → warnings;
+  diagnostics → label settings; host/port settings change → restart; adds missing capabilities on
+  init. `driver.mts` registers the condition cards. `probe` and `startMonitor` are injectable fields for tests.
 - **`app.mts`**: the Homey app; only logs.
 
 ## Translations

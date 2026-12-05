@@ -22,5 +22,12 @@
     "2": "Stand 2",
     "3": "Stand 3",
     "4": "Auto"
+  },
+  "diagnostics": {
+    "unknown": "Onbekend"
+  },
+  "warnings": {
+    "no_answer": "De unit beantwoordt geen leesverzoeken; alleen het debiet is actueel.",
+    "weak_wifi": "Zwak wifi-signaal bij de eBUS-adapter (__rssi__ dBm)."
   }
 }

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import RenoventDevice, { CAPABILITIES } from '../drivers/renovent-excellent/device.mts';
+import RenoventDevice, { CAPABILITIES, diagnosticsSettings } from '../drivers/renovent-excellent/device.mts';
 import type { ConnectionStatus } from '../lib/ebus/index.mts';
-import type { MonitorOptions } from '../lib/renoventMonitor.mts';
+import type { Diagnostics, MonitorOptions } from '../lib/renoventMonitor.mts';
 import { OBSERVED, fakeAdapter, fakeHomey, renoventSlave, syn, waitFor } from './helpers.mts';
 
 type FakeDevice = RenoventDevice & {
   available: boolean,
+  warning: string | null,
+  settings: Record<string, unknown>,
   unavailableMessage?: string,
   capabilities: string[],
   capabilityWrites: [string, unknown][],
@@ -37,6 +39,8 @@ const withStubMonitor = async (options: { values?: Record<string, unknown> } = {
     get stops() { return stops; },
     update: async (u: Parameters<MonitorOptions['onUpdate']>[0]) => { monitor!.onUpdate(u); await settle(); },
     status: async (s: ConnectionStatus) => { monitor!.onStatus(s); await settle(); },
+    health: async (ok: number, failed: number) => { monitor!.onHealth!({ ok, failed }); await settle(); },
+    diagnostics: async (d: Diagnostics) => { monitor!.onDiagnostics!(d); await settle(); },
   };
 };
 
@@ -67,15 +71,15 @@ describe('Renovent device', () => {
     const t = await withStubMonitor();
     const state = {
       fanMode: 1 as const, supplyFlow: 100, exhaustFlow: 100, insideTemperature: 19.2,
-      outsideTemperature: 10.8, bypass: 'closed', filterDirty: false,
+      outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
     };
     await t.update(state);
     await t.update(state);
     expect(Object.fromEntries(t.device.capabilityWrites)).toEqual({
       fan_mode: '1', supply_flow: 100, exhaust_flow: 100, 'measure_temperature.inside': 19.2,
-      'measure_temperature.outside': 10.8, bypass_status: 'closed', filter_dirty: false,
+      'measure_temperature.outside': 10.8, bypass_status: 'closed', filter_dirty: false, alarm_generic: false,
     });
-    expect(t.device.capabilityWrites).toHaveLength(7);
+    expect(t.device.capabilityWrites).toHaveLength(8);
   });
 
   it('fires "fan mode changed" on a change, not on the first value', async () => {
@@ -124,5 +128,64 @@ describe('Renovent device', () => {
     expect(device.getCapabilityValue('measure_temperature.inside')).toBe(21.5);
     expect(device.getCapabilityValue('measure_temperature.outside')).toBe(-10);
     expect(device.getCapabilityValue('bypass_status')).toBe('open');
+  });
+});
+
+const DIAGNOSTICS: Diagnostics = {
+  unitFirmware: 'S1.04.02 0001', adapterFirmware: 1, wifiRssi: -49, busVoltage: { max: 24, min: 13.9 },
+  adapterTemperature: 47, adapterReset: { cause: 'power-on', restarts: 0 }, stats: { ok: 120, failed: 1, retries: 4 },
+};
+
+describe('Renovent device: errors, warnings and diagnostics', () => {
+  it('raises the alarm and fires "unit error" when error codes appear or change', async () => {
+    const t = await withStubMonitor();
+    await t.update({ errors: [] });
+    expect(t.device.getCapabilityValue('alarm_generic')).toBe(false);
+    await t.update({ errors: [12] });
+    await t.update({ errors: [12] });
+    await t.update({ errors: [12, 18] });
+    await t.update({ errors: [] });
+    expect(t.device.getCapabilityValue('alarm_generic')).toBe(false);
+    expect(t.homey.triggered).toEqual([['unit_error', { codes: '12' }], ['unit_error', { codes: '12, 18' }]]);
+  });
+
+  it('does not fire for an error that was already there before a restart', async () => {
+    const t = await withStubMonitor({ values: { alarm_generic: true } });
+    await t.update({ errors: [12] });
+    expect(t.homey.triggered).toEqual([]);
+  });
+
+  it('warns, but stays available, when the unit answers no read at all', async () => {
+    const t = await withStubMonitor();
+    await t.status({ state: 'connected' });
+    await t.health(4, 1);
+    expect(t.device.warning).toBeNull();
+    await t.health(0, 5);
+    expect(t.device.warning).toBe('warnings.no_answer');
+    expect(t.device.available).toBe(true);
+    await t.health(5, 0);
+    expect(t.device.warning).toBeNull();
+  });
+
+  it('shows the diagnostics as settings and warns on a weak Wi-Fi signal', async () => {
+    const t = await withStubMonitor();
+    await t.diagnostics(DIAGNOSTICS);
+    expect(t.device.settings).toMatchObject({
+      unit_firmware: 'S1.04.02 0001', adapter_wifi: '-49 dBm', adapter_bus_voltage: '13.9–24.0 V',
+      adapter_temperature: '47 °C', adapter_firmware: '1', adapter_reset: 'power-on (0)', reads: '120 / 1 / 4',
+    });
+    expect(t.device.warning).toBeNull();
+    await t.diagnostics({ ...DIAGNOSTICS, wifiRssi: -85 });
+    expect(t.device.warning).toBe('warnings.weak_wifi {"rssi":-85}');
+    await t.health(0, 5);
+    expect(t.device.warning).toBe('warnings.no_answer warnings.weak_wifi {"rssi":-85}');
+  });
+
+  it('shows unknown diagnostics as such', () => {
+    const none: Diagnostics = {
+      unitFirmware: null, adapterFirmware: null, wifiRssi: null, busVoltage: null,
+      adapterTemperature: null, adapterReset: null, stats: { ok: 0, failed: 0, retries: 0 },
+    };
+    expect(diagnosticsSettings(none, (k) => k)).toMatchObject({ adapter_wifi: 'diagnostics.unknown', unit_firmware: 'diagnostics.unknown' });
   });
 });
