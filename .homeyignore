@@ -1,0 +1,6 @@
+# Development-only files, not part of the app bundle
+/test/
+/bin/
+/docs/
+/vitest.config.mjs
+/eslint.config.mjs
