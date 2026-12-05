@@ -17,3 +17,14 @@ npm run listen -- --host 192.168.40.248 --changes
 ```
 
 See [docs/ebus.md](docs/ebus.md) for the protocol details and the message table.
+
+## Disclaimer
+
+This app is not made by, affiliated with or endorsed by Brink Climate Systems or Wolf. Use it at
+your own risk. The app never changes the installer settings of the unit.
+
+## Credits
+
+- [ebusd](https://github.com/john30/ebusd) by john30, for the enhanced adapter protocol.
+- [ebusd-config-brink-renovent-excellent-300](https://github.com/dstrigl/ebusd-config-brink-renovent-excellent-300)
+  by dstrigl, for the Renovent message definitions.

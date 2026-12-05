@@ -10,6 +10,7 @@
 - [ ] Driver/device "Brink Renovent Excellent": capabilities (supply/exhaust flow, fan mode, outside/inside temperature, bypass, filter alarm), settings (adapter IP/port).
 - [ ] Flow actions: set mode 0–3, temporary boost. Triggers: mode changed, filter dirty.
 - [ ] App images (small/large/xlarge) for publishing.
+- [ ] GitHub workflows (validate, version, publish) like the other apps, and `.homeychangelog.json`.
 
 ## Later
 - [ ] Niko Zigbee 4-button wall switches via Homey flows.

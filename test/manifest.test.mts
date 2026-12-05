@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const json = (path: string) => JSON.parse(fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+const LANGUAGES = ['en', 'nl'];
+
+/** Every object in a compose file that looks like a translation (has an `en` string). */
+const translations = (node: unknown, path = ''): [string, Record<string, unknown>][] => {
+  if (Array.isArray(node)) return node.flatMap((n, i) => translations(n, `${path}[${i}]`));
+  if (!node || typeof node !== 'object') return [];
+  const obj = node as Record<string, unknown>;
+  const self: [string, Record<string, unknown>][] = typeof obj.en === 'string' ? [[path, obj]] : [];
+  return [...self, ...Object.entries(obj).flatMap(([k, v]) => translations(v, `${path}.${k}`))];
+};
+
+const composeFiles = (): string[] => {
+  const walk = (dir: string): string[] =>
+    fs.existsSync(dir)
+      ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.json') ? [`${dir}/${e.name}`] : [])
+      : [];
+  return [...walk('.homeycompose'), ...walk('drivers').filter((f) => /driver.*\.compose\.json$/.test(f))];
+};
+
+const keys = (node: unknown, prefix = ''): string[] =>
+  node && typeof node === 'object'
+    ? Object.entries(node).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k))
+    : [prefix];
+
+describe('manifest', () => {
+  it('has the same version in .homeycompose/app.json, app.json and package.json', () => {
+    const version = json('.homeycompose/app.json').version;
+    expect(json('app.json').version).toBe(version);
+    expect(json('package.json').version).toBe(version);
+    expect(json('package-lock.json').version).toBe(version);
+  });
+
+  it('translates every compose string into all languages', () => {
+    for (const file of composeFiles()) {
+      for (const [path, t] of translations(json(file))) {
+        for (const lang of LANGUAGES) expect(t[lang], `${file}${path}.${lang}`).toEqual(expect.any(String));
+      }
+    }
+  });
+
+  it('has the same keys in every locale', () => {
+    const [first, ...rest] = LANGUAGES.map((l) => keys(json(`locales/${l}.json`)).sort());
+    for (const other of rest) expect(other).toEqual(first);
+  });
+
+  it('has an App Store description per language', () => {
+    for (const file of ['README.txt', 'README.nl.txt']) {
+      expect(fs.existsSync(file), file).toBe(true);
+    }
+  });
+});

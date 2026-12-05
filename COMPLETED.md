@@ -1,0 +1,15 @@
+# Completed
+
+Finished items from `TODO.md`, with the context worth keeping.
+
+## eBUS layer
+
+- **Read-only listener** (2026-12-05). `lib/ebus/` decodes the enhanced protocol, frames on SYN,
+  parses telegrams with CRC/ACK/NAK, and decodes the Renovent messages; `bin/ebus-listen.mts`
+  prints them live, with `--record`/`--replay`.
+  - Verified live: `77 → xx 40 A0` every ~5 s (not every second as first assumed), target rotating
+    82, 83, 85, 86, 87, …, never ACKed. All CRCs correct. Nothing else on the bus.
+  - Gotcha: after a (re)connect the stream starts mid-telegram, so the framer drops everything
+    before the first SYN.
+  - Slave address 0x7C is confirmed by the `7c.renovent-excellent-400*.csv` files in the dstrigl
+    ebusd config (the 300 uses 0x3C).
