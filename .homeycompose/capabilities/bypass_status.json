@@ -1,0 +1,21 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Bypass",
+    "nl": "Bypass"
+  },
+  "values": [
+    { "id": "initializing", "title": { "en": "Initializing", "nl": "Initialiseren" } },
+    { "id": "opening", "title": { "en": "Opening", "nl": "Gaat open" } },
+    { "id": "closing", "title": { "en": "Closing", "nl": "Gaat dicht" } },
+    { "id": "open", "title": { "en": "Open", "nl": "Open" } },
+    { "id": "closed", "title": { "en": "Closed", "nl": "Dicht" } },
+    { "id": "error", "title": { "en": "Error", "nl": "Fout" } },
+    { "id": "calibrating", "title": { "en": "Calibrating", "nl": "Kalibreren" } }
+  ],
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": false,
+  "icon": "/assets/capabilities/bypass_status.svg"
+}

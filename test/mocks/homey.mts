@@ -29,11 +29,14 @@ class Device {
     settings?: Record<string, unknown>,
     data?: Record<string, unknown>,
     capabilities?: string[],
+    /** Values as Homey keeps them across app restarts. */
+    values?: Record<string, unknown>,
   } = {}) {
     this.homey = homey
     this.settings = { ...options.settings }
     this.data = { id: 'DEVICE-1', ...options.data }
     this.capabilities = [...(options.capabilities ?? [])]
+    for (const [id, value] of Object.entries(options.values ?? {})) this.capabilityValues.set(id, value)
   }
 
   // Like Homey: a capability that was never set reads as null.
@@ -51,6 +54,12 @@ class Device {
 
   hasCapability(id: string) {
     return this.capabilities.includes(id)
+  }
+
+  async addCapability(id: string) {
+    if (!this.capabilities.includes(id)) {
+      this.capabilities.push(id)
+    }
   }
 
   async setAvailable() {

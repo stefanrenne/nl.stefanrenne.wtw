@@ -5,9 +5,28 @@
   },
   "class": "fan",
   "capabilities": [
+    "fan_mode",
     "supply_flow",
-    "exhaust_flow"
+    "exhaust_flow",
+    "measure_temperature.inside",
+    "measure_temperature.outside",
+    "bypass_status",
+    "filter_dirty"
   ],
+  "capabilitiesOptions": {
+    "measure_temperature.inside": {
+      "title": {
+        "en": "Inside temperature",
+        "nl": "Binnentemperatuur"
+      }
+    },
+    "measure_temperature.outside": {
+      "title": {
+        "en": "Outside temperature",
+        "nl": "Buitentemperatuur"
+      }
+    }
+  },
   "platforms": [
     "local"
   ],

@@ -15,5 +15,12 @@
     "invalid_port": "Vul een poort in tussen 1 en 65535.",
     "unreachable": "Geen eBUS-adapter gevonden op __address__ (__reason__). De adapter accepteert maar één verbinding tegelijk: sluit andere programma's die ermee verbonden zijn.",
     "not_connected": "Maak eerst verbinding met de eBUS-adapter."
+  },
+  "fan_mode": {
+    "0": "Afwezig",
+    "1": "Stand 1",
+    "2": "Stand 2",
+    "3": "Stand 3",
+    "4": "Auto"
   }
 }

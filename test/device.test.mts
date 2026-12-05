@@ -1,76 +1,128 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import RenoventDevice from '../drivers/renovent-excellent/device.mts';
-import { OBSERVED, fakeAdapter, fakeHomey, syn, waitFor } from './helpers.mts';
+import RenoventDevice, { CAPABILITIES } from '../drivers/renovent-excellent/device.mts';
+import type { ConnectionStatus } from '../lib/ebus/index.mts';
+import type { MonitorOptions } from '../lib/renoventMonitor.mts';
+import { OBSERVED, fakeAdapter, fakeHomey, renoventSlave, syn, waitFor } from './helpers.mts';
 
 type FakeDevice = RenoventDevice & {
   available: boolean,
   unavailableMessage?: string,
+  capabilities: string[],
   capabilityWrites: [string, unknown][],
 };
 
+const ALL = Object.values(CAPABILITIES);
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
-const createDevice = (settings: Record<string, unknown>): FakeDevice => {
+const createDevice = (settings: Record<string, unknown>, options: { capabilities?: string[], values?: Record<string, unknown> } = {}) => {
+  const homey = fakeHomey();
   const Ctor = RenoventDevice as unknown as new (homey: unknown, options: unknown) => FakeDevice;
-  const device = new Ctor(fakeHomey(), { settings, capabilities: ['supply_flow', 'exhaust_flow'] });
+  const device = new Ctor(homey, { settings, capabilities: options.capabilities ?? ALL, values: options.values });
   cleanups.push(() => device.onUninit());
-  return device;
+  return { device, homey };
+};
+
+/** A device whose monitor is a stub: the test drives updates and status. */
+const withStubMonitor = async (options: { values?: Record<string, unknown> } = {}) => {
+  const { device, homey } = createDevice({ host: '192.168.40.248', port: 9999 }, options);
+  let monitor: MonitorOptions | null = null;
+  let stops = 0;
+  device.startMonitor = (o) => { monitor = o; return { stop: () => { stops++; } }; };
+  await device.onInit();
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  return {
+    device, homey, settle,
+    get monitor() { return monitor!; },
+    get stops() { return stops; },
+    update: async (u: Parameters<MonitorOptions['onUpdate']>[0]) => { monitor!.onUpdate(u); await settle(); },
+    status: async (s: ConnectionStatus) => { monitor!.onStatus(s); await settle(); },
+  };
 };
 
 describe('Renovent device', () => {
   it('is unavailable without an adapter address', async () => {
-    const device = createDevice({ host: '', port: 9999 });
+    const { device } = createDevice({ host: '', port: 9999 });
     await device.onInit();
     expect(device.available).toBe(false);
     expect(device.unavailableMessage).toBe('errors.no_host');
   });
 
-  it('connects, becomes available and shows the flows from the bus', async () => {
-    const adapter = await fakeAdapter();
-    cleanups.push(adapter.close);
-    const device = createDevice({ host: adapter.host, port: adapter.port });
+  it('adds the capabilities that devices paired with 0.1.0 lack', async () => {
+    const { device } = createDevice({ host: '' }, { capabilities: ['supply_flow', 'exhaust_flow'] });
     await device.onInit();
-    expect(device.unavailableMessage).toBe('errors.connecting');
+    expect([...device.capabilities].sort()).toEqual([...ALL].sort());
+  });
 
+  it('follows the connection for availability', async () => {
+    const t = await withStubMonitor();
+    expect(t.device.unavailableMessage).toBe('errors.connecting');
+    await t.status({ state: 'connected' });
+    expect(t.device.available).toBe(true);
+    await t.status({ state: 'disconnected', reason: 'no data for 10000 ms', retryInMs: 1000 });
+    expect(t.device.unavailableMessage).toBe('errors.disconnected {"reason":"no data for 10000 ms"}');
+  });
+
+  it('maps every state field onto its capability and writes only changes', async () => {
+    const t = await withStubMonitor();
+    const state = {
+      fanMode: 1 as const, supplyFlow: 100, exhaustFlow: 100, insideTemperature: 19.2,
+      outsideTemperature: 10.8, bypass: 'closed', filterDirty: false,
+    };
+    await t.update(state);
+    await t.update(state);
+    expect(Object.fromEntries(t.device.capabilityWrites)).toEqual({
+      fan_mode: '1', supply_flow: 100, exhaust_flow: 100, 'measure_temperature.inside': 19.2,
+      'measure_temperature.outside': 10.8, bypass_status: 'closed', filter_dirty: false,
+    });
+    expect(t.device.capabilityWrites).toHaveLength(7);
+  });
+
+  it('fires "fan mode changed" on a change, not on the first value', async () => {
+    const t = await withStubMonitor();
+    await t.update({ fanMode: 1 });
+    expect(t.homey.triggered).toEqual([]);
+    await t.update({ fanMode: 3 });
+    await t.update({ fanMode: 3 });
+    expect(t.homey.triggered).toEqual([['fan_mode_changed', { mode: 3, name: 'fan_mode.3' }]]);
+  });
+
+  it('fires "fan mode changed" for a change while the app was off', async () => {
+    const t = await withStubMonitor({ values: { fan_mode: '2' } });
+    await t.update({ fanMode: 0 });
+    expect(t.homey.triggered).toEqual([['fan_mode_changed', { mode: 0, name: 'fan_mode.0' }]]);
+  });
+
+  it('fires "filter dirty" when the filter goes from clean to dirty', async () => {
+    const t = await withStubMonitor();
+    await t.update({ filterDirty: false });
+    await t.update({ filterDirty: true });
+    await t.update({ filterDirty: true });
+    await t.update({ filterDirty: false });
+    expect(t.homey.triggered).toEqual([['filter_dirty', undefined]]);
+  });
+
+  it('restarts the monitor only when host or port change', async () => {
+    const t = await withStubMonitor();
+    await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999 }, changedKeys: ['host'] });
+    expect(t.stops).toBe(1);
+    expect(t.monitor.host).toBe('10.0.0.2');
+    await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999 }, changedKeys: [] });
+    expect(t.stops).toBe(1);
+  });
+
+  it('works end to end against a fake adapter and slave', async () => {
+    const adapter = await fakeAdapter({ slave: renoventSlave({ 0x01: 2, 0x07: 0xd7, 0x08: 0xff9c, 0x0e: 3, 0x18: 1 }) });
+    cleanups.push(adapter.close);
+    const { device } = createDevice({ host: adapter.host, port: adapter.port });
+    await device.onInit();
     await waitFor(() => device.available);
-    adapter.send(syn(OBSERVED.stand1, OBSERVED.stand1));
-    await waitFor(() => device.getCapabilityValue('supply_flow') === 50);
-    expect(device.getCapabilityValue('exhaust_flow')).toBe(50);
-
+    await waitFor(() => device.getCapabilityValue('filter_dirty') === true);
     adapter.send(syn(OBSERVED.stand3));
     await waitFor(() => device.getCapabilityValue('supply_flow') === 300);
-    // The repeated telegram wrote nothing.
-    expect(device.capabilityWrites).toEqual([
-      ['supply_flow', 50], ['exhaust_flow', 50], ['supply_flow', 300], ['exhaust_flow', 300],
-    ]);
-  });
-
-  it('becomes unavailable when the link drops', async () => {
-    const adapter = await fakeAdapter();
-    cleanups.push(adapter.close);
-    const device = createDevice({ host: adapter.host, port: adapter.port });
-    await device.onInit();
-    await waitFor(() => device.available);
-    adapter.dropClients();
-    await waitFor(() => !device.available);
-    expect(device.unavailableMessage).toMatch(/^errors\.disconnected /);
-    await waitFor(() => device.available, 3_000);
-  });
-
-  it('reconnects to the new adapter when the address changes', async () => {
-    const first = await fakeAdapter();
-    const second = await fakeAdapter();
-    cleanups.push(first.close, second.close);
-    const device = createDevice({ host: first.host, port: first.port });
-    await device.onInit();
-    await waitFor(() => first.clients === 1);
-
-    await device.onSettings({ newSettings: { host: second.host, port: second.port }, changedKeys: ['port'] });
-    await waitFor(() => second.clients === 1 && first.clients === 0);
-    await waitFor(() => device.available);
-
-    await device.onSettings({ newSettings: { host: second.host, port: second.port }, changedKeys: [] });
-    expect(second.connections).toBe(1);
+    expect(device.getCapabilityValue('fan_mode')).toBe('2');
+    expect(device.getCapabilityValue('measure_temperature.inside')).toBe(21.5);
+    expect(device.getCapabilityValue('measure_temperature.outside')).toBe(-10);
+    expect(device.getCapabilityValue('bypass_status')).toBe('open');
   });
 });

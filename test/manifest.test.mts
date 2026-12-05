@@ -63,10 +63,15 @@ describe('capabilities', () => {
     }
   });
 
-  it('only uses capabilities the app defines', () => {
-    const defined = fs.readdirSync('.homeycompose/capabilities').map((f) => f.replace(/\.json$/, ''));
+  it('only uses capabilities the app defines, or known system ones; sub-capabilities have a title', () => {
+    const SYSTEM = ['measure_temperature'];
+    const defined = [...SYSTEM, ...fs.readdirSync('.homeycompose/capabilities').map((f) => f.replace(/\.json$/, ''))];
     for (const driver of fs.readdirSync('drivers')) {
-      for (const id of json(`drivers/${driver}/driver.compose.json`).capabilities) expect(defined).toContain(id);
+      const compose = json(`drivers/${driver}/driver.compose.json`);
+      for (const id of compose.capabilities as string[]) {
+        expect(defined).toContain(id.split('.')[0]);
+        if (id.includes('.')) expect(compose.capabilitiesOptions?.[id]?.title, id).toBeDefined();
+      }
     }
   });
 });

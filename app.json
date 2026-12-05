@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.stefanrenne.wtw",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "platforms": [
@@ -29,6 +29,69 @@
   "bugs": {
     "url": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues"
   },
+  "flow": {
+    "triggers": [
+      {
+        "id": "fan_mode_changed",
+        "title": {
+          "en": "The fan mode changed",
+          "nl": "De ventilatiestand is veranderd"
+        },
+        "hint": {
+          "en": "Fires when the unit reports a different fan mode, whether it was changed with the wall switch or otherwise.",
+          "nl": "Gaat af wanneer de unit een andere ventilatiestand meldt, of die nu met de wandschakelaar is veranderd of anders."
+        },
+        "tokens": [
+          {
+            "name": "mode",
+            "type": "number",
+            "title": {
+              "en": "Mode (0 = absent, 4 = auto)",
+              "nl": "Stand (0 = afwezig, 4 = auto)"
+            },
+            "example": 2
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "title": {
+              "en": "Mode name",
+              "nl": "Naam van de stand"
+            },
+            "example": {
+              "en": "Mode 2",
+              "nl": "Stand 2"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      },
+      {
+        "id": "filter_dirty",
+        "title": {
+          "en": "The filter became dirty",
+          "nl": "Het filter is vervuild geraakt"
+        },
+        "hint": {
+          "en": "Fires when the unit starts reporting that its filter needs replacing.",
+          "nl": "Gaat af wanneer de unit gaat melden dat het filter vervangen moet worden."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      }
+    ]
+  },
   "drivers": [
     {
       "name": {
@@ -37,9 +100,28 @@
       },
       "class": "fan",
       "capabilities": [
+        "fan_mode",
         "supply_flow",
-        "exhaust_flow"
+        "exhaust_flow",
+        "measure_temperature.inside",
+        "measure_temperature.outside",
+        "bypass_status",
+        "filter_dirty"
       ],
+      "capabilitiesOptions": {
+        "measure_temperature.inside": {
+          "title": {
+            "en": "Inside temperature",
+            "nl": "Binnentemperatuur"
+          }
+        },
+        "measure_temperature.outside": {
+          "title": {
+            "en": "Outside temperature",
+            "nl": "Buitentemperatuur"
+          }
+        }
+      },
       "platforms": [
         "local"
       ],
@@ -101,6 +183,69 @@
     }
   ],
   "capabilities": {
+    "bypass_status": {
+      "type": "enum",
+      "title": {
+        "en": "Bypass",
+        "nl": "Bypass"
+      },
+      "values": [
+        {
+          "id": "initializing",
+          "title": {
+            "en": "Initializing",
+            "nl": "Initialiseren"
+          }
+        },
+        {
+          "id": "opening",
+          "title": {
+            "en": "Opening",
+            "nl": "Gaat open"
+          }
+        },
+        {
+          "id": "closing",
+          "title": {
+            "en": "Closing",
+            "nl": "Gaat dicht"
+          }
+        },
+        {
+          "id": "open",
+          "title": {
+            "en": "Open",
+            "nl": "Open"
+          }
+        },
+        {
+          "id": "closed",
+          "title": {
+            "en": "Closed",
+            "nl": "Dicht"
+          }
+        },
+        {
+          "id": "error",
+          "title": {
+            "en": "Error",
+            "nl": "Fout"
+          }
+        },
+        {
+          "id": "calibrating",
+          "title": {
+            "en": "Calibrating",
+            "nl": "Kalibreren"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": false,
+      "icon": "/assets/capabilities/bypass_status.svg"
+    },
     "exhaust_flow": {
       "type": "number",
       "title": {
@@ -119,6 +264,75 @@
       "uiComponent": "sensor",
       "insights": true,
       "icon": "/assets/capabilities/exhaust_flow.svg"
+    },
+    "fan_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Fan mode",
+        "nl": "Ventilatiestand"
+      },
+      "values": [
+        {
+          "id": "0",
+          "title": {
+            "en": "Absent",
+            "nl": "Afwezig"
+          }
+        },
+        {
+          "id": "1",
+          "title": {
+            "en": "Mode 1",
+            "nl": "Stand 1"
+          }
+        },
+        {
+          "id": "2",
+          "title": {
+            "en": "Mode 2",
+            "nl": "Stand 2"
+          }
+        },
+        {
+          "id": "3",
+          "title": {
+            "en": "Mode 3",
+            "nl": "Stand 3"
+          }
+        },
+        {
+          "id": "4",
+          "title": {
+            "en": "Auto",
+            "nl": "Auto"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": false,
+      "icon": "/assets/capabilities/fan_mode.svg"
+    },
+    "filter_dirty": {
+      "type": "boolean",
+      "title": {
+        "en": "Filter dirty",
+        "nl": "Filter vervuild"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Filter dirty",
+        "nl": "Filter vervuild"
+      },
+      "insightsTitleFalse": {
+        "en": "Filter clean",
+        "nl": "Filter schoon"
+      },
+      "icon": "/assets/capabilities/filter_dirty.svg"
     },
     "supply_flow": {
       "type": "number",

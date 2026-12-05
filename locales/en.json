@@ -15,5 +15,12 @@
     "invalid_port": "Enter a port between 1 and 65535.",
     "unreachable": "No eBUS adapter answered at __address__ (__reason__). The adapter accepts only one connection at a time: close any other program that is connected to it.",
     "not_connected": "Connect to the eBUS adapter first."
+  },
+  "fan_mode": {
+    "0": "Absent",
+    "1": "Mode 1",
+    "2": "Mode 2",
+    "3": "Mode 3",
+    "4": "Auto"
   }
 }

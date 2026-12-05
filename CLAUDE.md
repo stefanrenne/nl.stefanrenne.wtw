@@ -11,9 +11,9 @@ with the ebusd **enhanced protocol**. No ebusd, MQTT or Docker in between. The a
 client at a time. One driver (`renovent-excellent`), no settings page. TypeScript as ES
 modules (`.mts`, imported with **`.mts` extensions**, see below), Node 22, `platforms: ["local"]`.
 
-Status: read-only. The device shows the supply and exhaust flow it hears on the bus. Active
-reading (temperatures, bypass, filter, fan mode), writing the fan mode and the flow cards are still
-to come (`TODO.md`).
+Status: read-only. The device shows the flows it hears on the bus and reads fan mode,
+temperatures, bypass and filter status with read requests as master 0x31. Setting the fan mode
+(the `40 A1` write) and the action cards are still to come (`TODO.md`).
 
 ## Commands
 
@@ -29,6 +29,8 @@ homey app run                                   # run on a Homey Pro in debug mo
 npm run listen -- --changes                     # read-only live bus listener (docs/ebus.md)
 node bin/ebus-listen.mts --record cap.bin       # also save the raw adapter bytes (test fixture)
 node bin/ebus-listen.mts --replay cap.bin       # decode a capture offline
+node bin/ebus-read.mts 01 07 08                 # read requests 40 22 <id> (or --pbsb 4050); nothing else
+homey api apps disable-app --id nl.stefanrenne.wtw   # free the adapter for the CLIs (enable-app after)
 ```
 
 Node ≥ 22.18 runs the `.mts` sources directly (type stripping), so `bin/` needs no build. That is
@@ -38,8 +40,9 @@ why the code uses **erasable TypeScript only** (no `enum`, parameter properties 
 
 ## Safety: what may go on the bus
 
-- **Read-only first.** Nothing writes to the bus until reading is stable and the maintainer agreed
-  to the next step. The listener (`bin/ebus-listen.mts`) never writes, not even to the adapter.
+- **Read requests are approved** (2026-12-05): `40 22 <id>` and `40 50 <id>` as master 0x31.
+  `bin/ebus-read.mts` refuses any other PB/SB; keep it that way. The listener
+  (`bin/ebus-listen.mts`) never writes, not even to the adapter.
 - **Never send installer-parameter writes** (PB/SB `40 80`: flows, bypass settings, addresses,
   Modbus, …) or a factory reset (`40 FF`) without the maintainer's **explicit approval** for that
   specific write. The fan mode (`40 A1`) and the filter-notification reset (`40 91`) are the only
@@ -54,10 +57,12 @@ the same change.** A change is not done until `npm test` and `npm run lint` pass
 add a test that fails without the fix and name it with the regression commit, for example
 `(regression <hash>)`. When you fix a bug that has an `it.todo(...)`, replace the todo with a real
 test. Put tests in the file that matches the layer you changed: `test/crc.test.mts` (CRC),
+`test/master.test.mts` (the transaction state machine), `test/bus.test.mts` (`createBus` against
+the fake adapter and slave),
 `test/enhanced.test.mts` (enhanced protocol), `test/telegram.test.mts` (framer, addresses,
 `parseSegment`), `test/renovent.test.mts` (message decoding), `test/receiver.test.mts` (the whole
-pipeline and live captures), `test/monitor.test.mts` (`flowsFromTelegram`, `probe`, `startMonitor`),
-`test/device.test.mts` (the device against a fake adapter), `test/driver.test.mts` (pairing), `test/manifest.test.mts` (compose files, translations, versions).
+pipeline and live captures), `test/monitor.test.mts` (`flowsFromTelegram`, `probe`, `STATUS_READS`, `startMonitor`),
+`test/device.test.mts` (the device with a stub monitor, and once end to end), `test/driver.test.mts` (pairing), `test/manifest.test.mts` (compose files, translations, versions).
 Only change existing assertions when the behaviour change is intended, and say so in the commit.
 See docs/testing.md.
 
@@ -127,7 +132,7 @@ When finishing a feature, check both before committing.
   `drivers/<id>/pair/connect.html`)
 - `drivers/<id>/driver.settings.compose.json` (device settings: adapter host and port)
 - `drivers/<id>/driver.flow.compose.json` (flow cards: device cards, so the device argument is
-  added automatically). Card ids are app-wide. None yet.
+  added automatically). Card ids are app-wide.
 
 ## Architecture
 
@@ -143,22 +148,31 @@ When finishing a feature, check both before committing.
     it never throws on bus data.
   - `crc.mts`: CRC-8, polynomial 0x9B, over the **escaped** wire symbols.
   - `receiver.mts`: chains decoder → framer → parser (`receive()` pure, `createReceiver()` for
-    socket callbacks).
+    socket callbacks). It inserts our master address after STARTED/FAILED, because the adapter
+    doesn't echo it.
   - `connection.mts`: the TCP socket with keepalive, an idle watchdog (10 s without data means a
     dead link: a healthy bus sends SYN about 22 times a second) and reconnect with exponential
     backoff 1 s → 30 s. It never logs; it reports status through a callback.
   - `renovent.mts`: the message table (`40 A0` flows, `40 22 <id>` status, `40 A1` fan mode) and
     `decodeTelegram()`. Only decodes; there is no write code yet.
+  - `master.mts`: one master-slave transaction as a pure state machine over adapter events:
+    `START`, one `SEND` pair per symbol after the previous echo, slave ACK/NAK, response with CRC,
+    our ACK, and **no SYN** (docs/ebus.md "Active master" explains each of these live findings).
+  - `bus.mts`: `createBus()`: connection + receiver + a queue of requests run through
+    `master.mts`, with timeouts (1 s arbitration, 300 ms per step) and two retries. Refuses 0x77
+    and non-master addresses as its own address.
   - `format.mts`: one-line rendering of events for the CLI and logs.
 - **`bin/ebus-listen.mts`**: the read-only listener CLI on top of `lib/ebus/`.
-- **`lib/renoventMonitor.mts`** (no Homey imports) owns one connection and turns the bus into
-  Renovent state (`onFlows`, `onStatus`). After `stop()` it reports nothing.
+- **`lib/renoventMonitor.mts`** (no Homey imports) owns one `createBus()` and turns the bus into
+  `RenoventState` updates: flows from `40 A0`, and the `STATUS_READS` (`40 22`) right after
+  connecting, every 60 s and 1 s after the flows change. After `stop()` it reports nothing.
 - **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
   the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
   host/port as settings.
 - **`drivers/renovent-excellent/device.mts`**: a thin wrapper around `startMonitor()`. Connection
-  status → availability, flows → `supply_flow`/`exhaust_flow` (only on change), host/port
-  settings change → restart. `probe` and `startMonitor` are injectable fields for tests.
+  status → availability; state → the capabilities in `CAPABILITIES` (only on change), firing
+  `fan_mode_changed` and `filter_dirty`; host/port settings change → restart; adds missing
+  capabilities on init. `probe` and `startMonitor` are injectable fields for tests.
 - **`app.mts`**: the Homey app; only logs.
 
 ## Translations

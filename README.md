@@ -2,8 +2,8 @@
 
 Homey Pro app that reads and controls a Brink Renovent Excellent 400 (= Wolf CWL Excellent 400) heat-recovery ventilation unit directly over eBUS, through an eBUS adapter that speaks the ebusd enhanced protocol over TCP (tested with the eBUS Adapter Shield C6). No ebusd, MQTT or Docker needed.
 
-Status: early development, read-only. The device shows the actual supply and exhaust air flow.
-Fan mode, temperatures, bypass and filter status and the flow cards come next.
+Status: early development, read-only. The app shows the unit's state; setting the fan mode from
+Homey comes next.
 
 ## Hardware
 
@@ -18,15 +18,34 @@ in the device settings.
 
 | Value | Unit | Updated |
 |---|---|---|
+| Fan mode | Absent, Mode 1–3, Auto | every minute, and within seconds of a change |
 | Supply air flow | m³/h | when it changes (the unit sends it every ~5 s) |
 | Exhaust air flow | m³/h | when it changes |
+| Inside temperature | °C | every minute |
+| Outside temperature | °C | every minute |
+| Bypass | open, closed, opening, closing, … | every minute |
+| Filter dirty | yes/no | every minute |
+
+Flow cards (triggers):
+
+- **The fan mode changed**, with the tokens *Mode* (0 = absent … 3, 4 = auto) and *Mode name*.
+  Also fires when the mode was changed with the wall switch.
+- **The filter became dirty**.
+
+The app reads these values by sending read requests on the bus as an extra eBUS master (address
+0x31). It does not change any setting of the unit.
 
 The adapter accepts one connection at a time. While the device exists, other programs (ebusd, the
 listener below) cannot connect.
 
 ## Listening to the bus (development)
 
-Disable the app first: the adapter accepts only one client.
+Disable the app first: the adapter accepts only one client
+(`homey api apps disable-app --id nl.stefanrenne.wtw`).
+
+```bash
+node bin/ebus-read.mts 01 07 08   # read fan mode and temperatures (read requests only)
+```
 
 ```bash
 npm ci

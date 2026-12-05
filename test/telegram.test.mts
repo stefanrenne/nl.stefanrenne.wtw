@@ -109,3 +109,17 @@ describe('parseSegment', () => {
     expect(parseSegment([...OBSERVED.stand1, 0x00, 0x05])).toMatchObject({ ok: false });
   });
 });
+
+describe('parseSegment with our own (late) ACK', () => {
+  // Live 2026-12-05: 31 → 7C 40 22 01 [01] ⇒ [00 01]; our ACK came late over Wi-Fi, so the
+  // Renovent repeated its response once without anyone ACKing it.
+  it('accepts the single unacknowledged repeat of the response', () => {
+    const raw = bytes('31 7C 40 22 01 01 0E 00 02 00 01 2D 00 02 00 01 2D');
+    const r = parseSegment(raw);
+    expect(r).toMatchObject({ ok: true, telegram: { repeats: 1, response: { data: [0x00, 0x01], crcOk: true, ack: 'ack' } } });
+  });
+
+  it('still rejects other trailing bytes', () => {
+    expect(parseSegment(bytes('31 7C 40 22 01 01 0E 00 02 00 01 2D 00 02 00 02 2D'))).toMatchObject({ ok: false });
+  });
+});

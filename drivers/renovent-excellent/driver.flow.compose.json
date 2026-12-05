@@ -1,0 +1,49 @@
+{
+  "triggers": [
+    {
+      "id": "fan_mode_changed",
+      "title": {
+        "en": "The fan mode changed",
+        "nl": "De ventilatiestand is veranderd"
+      },
+      "hint": {
+        "en": "Fires when the unit reports a different fan mode, whether it was changed with the wall switch or otherwise.",
+        "nl": "Gaat af wanneer de unit een andere ventilatiestand meldt, of die nu met de wandschakelaar is veranderd of anders."
+      },
+      "tokens": [
+        {
+          "name": "mode",
+          "type": "number",
+          "title": {
+            "en": "Mode (0 = absent, 4 = auto)",
+            "nl": "Stand (0 = afwezig, 4 = auto)"
+          },
+          "example": 2
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "title": {
+            "en": "Mode name",
+            "nl": "Naam van de stand"
+          },
+          "example": {
+            "en": "Mode 2",
+            "nl": "Stand 2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "filter_dirty",
+      "title": {
+        "en": "The filter became dirty",
+        "nl": "Het filter is vervuild geraakt"
+      },
+      "hint": {
+        "en": "Fires when the unit starts reporting that its filter needs replacing.",
+        "nl": "Gaat af wanneer de unit gaat melden dat het filter vervangen moet worden."
+      }
+    }
+  ]
+}

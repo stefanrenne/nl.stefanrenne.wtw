@@ -1,8 +1,20 @@
 import Homey from 'homey';
-import type { ConnectionStatus, Flows } from '../../lib/ebus/index.mts';
-import { type Monitor, type MonitorOptions, startMonitor } from '../../lib/renoventMonitor.mts';
+import type { ConnectionStatus } from '../../lib/ebus/index.mts';
+import { type Monitor, type MonitorOptions, type RenoventState, startMonitor } from '../../lib/renoventMonitor.mts';
 
 type Settings = { host?: unknown, port?: unknown };
+type TriggerCard = { trigger(device: unknown, tokens?: object, state?: object): Promise<unknown> };
+
+/** Capability per state field, in the order they are added to devices paired before they existed. */
+export const CAPABILITIES: Record<keyof RenoventState, string> = {
+  fanMode: 'fan_mode',
+  supplyFlow: 'supply_flow',
+  exhaustFlow: 'exhaust_flow',
+  insideTemperature: 'measure_temperature.inside',
+  outsideTemperature: 'measure_temperature.outside',
+  bypass: 'bypass_status',
+  filterDirty: 'filter_dirty',
+};
 
 export default class RenoventDevice extends Homey.Device {
   private monitor: Monitor | null = null;
@@ -10,6 +22,10 @@ export default class RenoventDevice extends Homey.Device {
   startMonitor: (options: MonitorOptions) => Monitor = startMonitor;
 
   async onInit() {
+    // Devices paired with 0.1.0 only had the two flow capabilities.
+    for (const id of Object.values(CAPABILITIES)) {
+      if (!this.hasCapability(id)) await this.addCapability(id);
+    }
     await this.start(this.getSettings());
   }
 
@@ -41,8 +57,9 @@ export default class RenoventDevice extends Homey.Device {
     this.monitor = this.startMonitor({
       host,
       port: Number(settings.port) || 9999,
-      onFlows: (flows) => { this.updateFlows(flows).catch((e) => this.error('Updating flows failed:', e)); },
+      onUpdate: (update) => { this.applyUpdate(update).catch((e) => this.error('Updating capabilities failed:', e)); },
       onStatus: (status) => { this.onStatus(status).catch((e) => this.error('Updating availability failed:', e)); },
+      onError: (message) => this.log(`Read failed: ${message}`),
     });
   }
 
@@ -56,9 +73,26 @@ export default class RenoventDevice extends Homey.Device {
     }
   }
 
-  private async updateFlows({ supply, exhaust }: Flows) {
-    // The telegram repeats every ~5 s; only write changes.
-    if (this.getCapabilityValue('supply_flow') !== supply) await this.setCapabilityValue('supply_flow', supply);
-    if (this.getCapabilityValue('exhaust_flow') !== exhaust) await this.setCapabilityValue('exhaust_flow', exhaust);
+  private trigger(id: string, tokens?: object) {
+    const card = this.homey.flow.getDeviceTriggerCard(id) as unknown as TriggerCard;
+    card.trigger(this, tokens).catch((e: unknown) => this.error(`Trigger ${id} failed:`, e));
+  }
+
+  /** Writes changed values only; fires the triggers on a real change (not on the first value). */
+  private async applyUpdate(update: Partial<RenoventState>) {
+    for (const [key, raw] of Object.entries(update) as [keyof RenoventState, RenoventState[keyof RenoventState]][]) {
+      const id = CAPABILITIES[key];
+      const value = key === 'fanMode' ? String(raw) : raw;
+      const previous = this.getCapabilityValue(id);
+      if (previous === value) continue;
+      await this.setCapabilityValue(id, value);
+
+      if (key === 'fanMode' && previous !== null) {
+        this.trigger('fan_mode_changed', { mode: Number(raw), name: this.homey.__(`fan_mode.${raw}`) });
+      }
+      if (key === 'filterDirty' && raw === true && previous === false) {
+        this.trigger('filter_dirty');
+      }
+    }
   }
 }

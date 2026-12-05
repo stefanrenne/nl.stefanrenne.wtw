@@ -156,10 +156,19 @@ export const parseSegment = (raw: readonly number[]): ParseResult => {
   let response: Part | undefined;
   let repeats = master.repeats;
   if (kind === 'master-slave' && master.part.ack === 'ack' && c.pos < tokens.length) {
+    const start = c.pos;
     const slave = readPartWithRepeat(c, 0, true);
     if (typeof slave === 'string') return fail(`response: ${slave}`);
     response = slave.part;
     repeats += slave.repeats;
+    // A slave that saw our (late) ACK as missing repeats its response once, unacknowledged.
+    const length = c.pos - start - 1;
+    const again = tokens.slice(c.pos).map((t) => t.value);
+    const first = tokens.slice(start, start + length).map((t) => t.value);
+    if (again.length === length && again.every((v, i) => v === first[i])) {
+      c.pos = tokens.length;
+      repeats++;
+    }
   }
   if (c.pos < tokens.length) {
     return fail(`${tokens.length - c.pos} trailing byte(s): ${hexs(tokens.slice(c.pos).map((t) => t.value))}`);
@@ -169,4 +178,29 @@ export const parseSegment = (raw: readonly number[]): ParseResult => {
     ok: true,
     telegram: { kind, source, target, primary, secondary, master: master.part, response, repeats, raw: [...raw] },
   };
+};
+
+// ---------------------------------------------------------------------------
+// Reading a slave response as it arrives (used by the active master)
+
+export type BlockProgress =
+  | { complete: false }
+  | { complete: true, data: number[], crc: number, crcOk: boolean }
+  | { error: string };
+
+/**
+ * Wire symbols of `NN D1..Dn CRC` received so far → still incomplete, complete, or invalid.
+ * Extra symbols after the CRC are an error.
+ */
+export const readResponseBlock = (raw: readonly number[]): BlockProgress => {
+  if (raw.length && raw[raw.length - 1] === ESC) return { complete: false };
+  const tokens = tokenize(raw);
+  if (typeof tokens === 'string') return { error: tokens };
+  if (!tokens.length) return { complete: false };
+  const nn = tokens[0].value;
+  if (nn > 16) return { error: `NN ${nn} > 16` };
+  if (tokens.length < nn + 2) return { complete: false };
+  if (tokens.length > nn + 2) return { error: 'extra bytes after CRC' };
+  const block = readBlock({ tokens, pos: 0 }, 0);
+  return typeof block === 'string' ? { error: block } : { complete: true, ...block };
 };

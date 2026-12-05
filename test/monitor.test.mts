@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ConnectionStatus, type Flows, flowsFromTelegram, parseSegment, probe } from '../lib/ebus/index.mts';
-import { startMonitor } from '../lib/renoventMonitor.mts';
-import { OBSERVED, block, fakeAdapter, syn, waitFor } from './helpers.mts';
+import { flowsFromTelegram, parseSegment, probe } from '../lib/ebus/index.mts';
+import { STATUS_READS, type RenoventState, startMonitor } from '../lib/renoventMonitor.mts';
+import { OBSERVED, block, fakeAdapter, renoventSlave, syn, waitFor } from './helpers.mts';
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -49,38 +49,85 @@ describe('probe', () => {
   });
 });
 
+describe('STATUS_READS', () => {
+  const apply = (id: number, data: number[]) => STATUS_READS.find((r) => r.id === id)!.apply(data);
+  // Answers read live from the unit on 2026-12-05.
+  it('maps the live answers onto the state', () => {
+    expect(apply(0x01, [0x00, 0x01])).toEqual({ fanMode: 1 });
+    expect(apply(0x07, [0x00, 0xc0])).toEqual({ insideTemperature: 19.2 });
+    expect(apply(0x08, [0x00, 0x6c])).toEqual({ outsideTemperature: 10.8 });
+    expect(apply(0x0e, [0x00, 0x04])).toEqual({ bypass: 'closed' });
+    expect(apply(0x18, [0x00, 0x00])).toEqual({ filterDirty: false });
+  });
+  it('handles negative temperatures, a dirty filter and odd answers', () => {
+    expect(apply(0x08, [0xff, 0x9c])).toEqual({ outsideTemperature: -10 });
+    expect(apply(0x18, [0x00, 0x01])).toEqual({ filterDirty: true });
+    expect(apply(0x01, [0x00, 0x09])).toBeNull();
+    expect(apply(0x01, [0x01])).toBeNull();
+  });
+});
+
 describe('startMonitor', () => {
-  it('reports the flows and reconnects after the link drops', async () => {
-    const adapter = await fakeAdapter();
+  const LIVE = { 0x01: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0 };
+
+  const setup = async (values: Record<number, number> = LIVE, pollIntervalMs = 60_000) => {
+    const slaveValues = { ...values };
+    const adapter = await fakeAdapter({ slave: renoventSlave(slaveValues) });
     cleanups.push(adapter.close);
-    const flows: Flows[] = [];
-    const statuses: ConnectionStatus['state'][] = [];
+    const state: Partial<RenoventState> = {};
+    const statuses: string[] = [];
+    const errors: string[] = [];
     const monitor = startMonitor({
       host: adapter.host,
       port: adapter.port,
-      onFlows: (f) => flows.push(f),
+      pollIntervalMs,
+      changeDelayMs: 10,
+      onUpdate: (u) => Object.assign(state, u),
       onStatus: (s) => statuses.push(s.state),
+      onError: (m) => errors.push(m),
     });
     cleanups.push(() => monitor.stop());
+    return { adapter, state, statuses, errors, monitor, slaveValues };
+  };
 
-    await waitFor(() => adapter.clients === 1);
+  it('polls all values right after connecting', async () => {
+    const { adapter, state } = await setup();
+    await waitFor(() => state.filterDirty !== undefined);
+    expect(state).toEqual({
+      fanMode: 1, insideTemperature: 19.2, outsideTemperature: 10.8, bypass: 'closed', filterDirty: false,
+    });
+    expect(adapter.requests.map((r) => r.data[0])).toEqual([0x01, 0x07, 0x08, 0x0e, 0x18]);
+  });
+
+  it('reports the flows from 40A0 and polls again when they change', async () => {
+    const { adapter, state, slaveValues } = await setup();
+    await waitFor(() => adapter.requests.length === 5);
     adapter.send(syn(OBSERVED.stand1));
-    await waitFor(() => flows.length === 1);
-    expect(flows).toEqual([{ supply: 50, exhaust: 50 }]);
+    await waitFor(() => state.supplyFlow === 50);
+    adapter.send(syn(OBSERVED.stand1)); // same flows: no extra poll
+    await new Promise((r) => setTimeout(r, 50));
+    expect(adapter.requests).toHaveLength(5);
 
-    adapter.dropClients();
-    await waitFor(() => adapter.connections === 2 && adapter.clients === 1, 3_000);
+    slaveValues[0x01] = 3;
     adapter.send(syn(OBSERVED.stand3));
-    await waitFor(() => flows.length === 2);
-    expect(flows[1]).toEqual({ supply: 300, exhaust: 300 });
-    expect(statuses).toEqual(['connecting', 'connected', 'disconnected', 'connecting', 'connected']);
+    await waitFor(() => state.fanMode === 3);
+    expect(state.supplyFlow).toBe(300);
+  });
+
+  it('polls on the interval', async () => {
+    const { adapter } = await setup(LIVE, 50);
+    await waitFor(() => adapter.requests.length >= 10);
+  });
+
+  it('reports failed reads and carries on', async () => {
+    const { state, errors } = await setup({ 0x01: 2, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4 });
+    await waitFor(() => errors.length === 1, 3_000);
+    expect(errors[0]).toBe('40 22 18: timeout in ack');
+    expect(state.fanMode).toBe(2);
   });
 
   it('is silent after stop()', async () => {
-    const adapter = await fakeAdapter();
-    cleanups.push(adapter.close);
-    const statuses: string[] = [];
-    const monitor = startMonitor({ host: adapter.host, port: adapter.port, onFlows: () => {}, onStatus: (s) => statuses.push(s.state) });
+    const { adapter, statuses, monitor } = await setup();
     await waitFor(() => adapter.clients === 1);
     monitor.stop();
     await waitFor(() => adapter.clients === 0);

@@ -21,3 +21,13 @@ Finished items from `TODO.md`, with the context worth keeping.
   the `40 A0` telegram. See docs/device.md.
   - The device holds the adapter's only client connection: the CLI listener can't connect while
     the app runs.
+
+- **Active reading and the remaining read-only capabilities** (2026-12-05, 0.2.0). Master 0x31
+  reads `40 22` (fan mode, temperatures, bypass, filter) every 60 s and right after the flows
+  change; triggers "fan mode changed" and "filter dirty". See docs/ebus.md "Active master".
+  - Gotchas found live: the adapter does not echo our arbitration byte; it ignores the raw short
+    form for bytes < 0x80 (always SEND pairs); it drops a SEND sent before the previous echo
+    (send one symbol at a time); our ACK is late over Wi-Fi, so the Renovent repeats its response
+    once, and we must not send a SYN after our ACK.
+  - The maintainer's "stand 1 = 50 m³/h" from the first observation was position 0 (absent): the
+    flows per mode are 50 / 100 / 200 / 300.

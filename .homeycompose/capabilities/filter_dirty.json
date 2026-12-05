@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Filter dirty",
+    "nl": "Filter vervuild"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Filter dirty",
+    "nl": "Filter vervuild"
+  },
+  "insightsTitleFalse": {
+    "en": "Filter clean",
+    "nl": "Filter schoon"
+  },
+  "icon": "/assets/capabilities/filter_dirty.svg"
+}

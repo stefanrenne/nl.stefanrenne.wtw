@@ -1,0 +1,10 @@
+{
+  "0.1.0": {
+    "en": "First version: shows the supply and exhaust air flow of the Brink Renovent Excellent.",
+    "nl": "Eerste versie: toont het toevoer- en afvoerdebiet van de Brink Renovent Excellent."
+  },
+  "0.2.0": {
+    "en": "Shows the fan mode, inside and outside temperature, bypass and filter status, with triggers for a fan mode change and a dirty filter.",
+    "nl": "Toont de ventilatiestand, binnen- en buitentemperatuur, bypass en filterstatus, met triggers voor een andere ventilatiestand en een vervuild filter."
+  }
+}
