@@ -4,7 +4,11 @@ import {
   type Diagnostics, type Monitor, type MonitorOptions, type PollHealth, type RenoventState, startMonitor,
 } from '../../lib/renoventMonitor.mts';
 
-type Settings = { host?: unknown, port?: unknown };
+type Settings = { host?: unknown, port?: unknown, poll_interval?: unknown };
+
+/** Settings that need a new connection when they change. */
+const RESTART_KEYS = ['host', 'port', 'poll_interval'];
+export const DEFAULT_POLL_SECONDS = 60;
 type TriggerCard = { trigger(device: unknown, tokens?: object, state?: object): Promise<unknown> };
 
 /** Capability per state field, in the order they are added to devices paired before they existed. */
@@ -17,7 +21,14 @@ export const CAPABILITIES: Record<keyof RenoventState, string> = {
   bypass: 'bypass_status',
   filterDirty: 'filter_dirty',
   errors: 'alarm_generic',
+  supplyFanSpeed: 'fan_speed_supply',
+  exhaustFanSpeed: 'fan_speed_exhaust',
+  preheaterOn: 'preheater',
+  frostProtection: 'frost_protection',
 };
+
+/** Hidden number copy of the fan mode: enum capabilities get no Insights graph, numbers do. */
+export const FAN_MODE_LEVEL = 'fan_mode_level';
 
 /** Below this the device shows a weak Wi-Fi warning. */
 export const WEAK_WIFI_DBM = -80;
@@ -30,6 +41,11 @@ export const diagnosticsSettings = (
   const unknown = t('diagnostics.unknown');
   return {
     unit_firmware: d.unitFirmware ?? unknown,
+    flow_per_mode: d.flowPerMode ? `${d.flowPerMode.join(' / ')} m³/h` : unknown,
+    operating_time: d.operatingHours === null
+      ? unknown
+      : t('diagnostics.operating_time', { hours: d.operatingHours, years: (d.operatingHours / 8766).toFixed(1) }),
+    total_flow: d.totalFlowM3 === null ? unknown : `${d.totalFlowM3} m³`,
     filter_usage: d.filter
       ? t('diagnostics.filter', {
         days: d.filter.days,
@@ -44,6 +60,7 @@ export const diagnosticsSettings = (
     adapter_firmware: d.adapterFirmware === null ? unknown : String(d.adapterFirmware),
     adapter_reset: d.adapterReset ? `${d.adapterReset.cause} (${d.adapterReset.restarts})` : unknown,
     reads: `${d.stats.ok} / ${d.stats.failed} / ${d.stats.retries}`,
+    reads_last_hour: `${d.statsLastHour.ok} / ${d.statsLastHour.failed} / ${d.statsLastHour.retries}`,
   };
 };
 
@@ -56,14 +73,14 @@ export default class RenoventDevice extends Homey.Device {
 
   async onInit() {
     // Devices paired with an older version lack the newer capabilities.
-    for (const id of Object.values(CAPABILITIES)) {
+    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL]) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
     await this.start(this.getSettings());
   }
 
   async onSettings({ newSettings, changedKeys }: { newSettings: Settings, changedKeys: string[] }) {
-    if (changedKeys.includes('host') || changedKeys.includes('port')) await this.start(newSettings);
+    if (changedKeys.some((key) => RESTART_KEYS.includes(key))) await this.start(newSettings);
   }
 
   async onDeleted() {
@@ -93,6 +110,7 @@ export default class RenoventDevice extends Homey.Device {
     this.monitor = this.startMonitor({
       host,
       port: Number(settings.port) || 9999,
+      pollIntervalMs: (Number(settings.poll_interval) || DEFAULT_POLL_SECONDS) * 1000,
       onUpdate: (update) => run('Updating capabilities', this.applyUpdate(update)),
       onStatus: (status) => run('Updating availability', this.onStatus(status)),
       onError: (message) => this.log(`Read failed: ${message}`),
@@ -156,6 +174,9 @@ export default class RenoventDevice extends Homey.Device {
         continue;
       }
 
+      if (key === 'fanMode' && this.getCapabilityValue(FAN_MODE_LEVEL) !== raw) {
+        await this.setCapabilityValue(FAN_MODE_LEVEL, raw);
+      }
       const value = key === 'fanMode' ? String(raw) : raw;
       const previous = this.getCapabilityValue(id);
       if (previous === value) continue;
@@ -166,6 +187,9 @@ export default class RenoventDevice extends Homey.Device {
       }
       if (key === 'filterDirty' && raw === true && previous === false) {
         this.trigger('filter_dirty');
+      }
+      if (key === 'frostProtection' && raw === true && previous === false) {
+        this.trigger('frost_protection_started');
       }
     }
   }

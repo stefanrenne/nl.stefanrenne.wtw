@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Preheater",
+    "nl": "Voorverwarmer"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Preheater on",
+    "nl": "Voorverwarmer aan"
+  },
+  "insightsTitleFalse": {
+    "en": "Preheater off",
+    "nl": "Voorverwarmer uit"
+  },
+  "icon": "/assets/capabilities/preheater.svg"
+}

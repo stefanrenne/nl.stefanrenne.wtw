@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Frost protection",
+    "nl": "Vorstbeveiliging"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Frost protection active",
+    "nl": "Vorstbeveiliging actief"
+  },
+  "insightsTitleFalse": {
+    "en": "Frost protection idle",
+    "nl": "Vorstbeveiliging niet actief"
+  },
+  "icon": "/assets/capabilities/frost_protection.svg"
+}

@@ -26,6 +26,11 @@ in the device settings.
 | Bypass | open, closed, opening, closing, … | every minute |
 | Filter dirty | yes/no | every minute |
 | Error | yes/no, from the unit's error list | every 10 minutes |
+| Supply and exhaust fan speed | rpm | every minute |
+| Preheater | on/off | every minute |
+| Frost protection | active/idle | every minute |
+
+The fan mode also has a hidden number version (0–4) so Insights can draw a graph of it.
 
 Flow cards (triggers):
 
@@ -33,11 +38,14 @@ Flow cards (triggers):
   Also fires when the mode was changed with the wall switch.
 - **The filter became dirty**.
 - **The unit reports an error**, with the token *Error codes*.
+- **Frost protection started** (the air flow may drop meanwhile).
 
 Flow cards (conditions): **Fan mode is …**, **Bypass is open**, **Filter is dirty**.
 
-The device settings show diagnostics: the firmware of the unit and the adapter, the adapter's
-Wi-Fi signal, the eBUS voltage, and how many reads succeeded. The device shows a warning when the
+The device settings show diagnostics: the firmware of the unit and the adapter, the filter usage,
+the flow per fan mode, the operating hours and total air volume, the adapter's Wi-Fi signal, the
+eBUS voltage, and how many reads succeeded (in total and in the last hour). You can set how often
+the app reads the unit (every 60 s by default). The device shows a warning when the
 Wi-Fi signal is weak, or when the unit stops answering while the air flow still comes in.
 
 The app reads these values by sending read requests on the bus as an extra eBUS master (address

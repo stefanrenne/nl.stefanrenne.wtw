@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Fan mode (graph)",
+    "nl": "Ventilatiestand (grafiek)"
+  },
+  "decimals": 0,
+  "min": 0,
+  "max": 4,
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "insights": true,
+  "icon": "/assets/capabilities/fan_mode.svg"
+}

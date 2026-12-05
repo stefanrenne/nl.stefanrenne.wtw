@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flowsFromTelegram, parseSegment, probe } from '../lib/ebus/index.mts';
 import {
-  type Diagnostics, type PollHealth, type RenoventState, STATUS_READS, startMonitor,
+  type Diagnostics, type PollHealth, type RenoventState, STATUS_READS, startMonitor, statsWindow,
 } from '../lib/renoventMonitor.mts';
 import { OBSERVED, block, fakeAdapter, renoventSlave, syn, waitFor } from './helpers.mts';
 
@@ -61,6 +61,18 @@ describe('STATUS_READS', () => {
     expect(apply(0x0e, [0x00, 0x04])).toEqual({ bypass: 'closed' });
     expect(apply(0x18, [0x00, 0x00])).toEqual({ filterDirty: false });
   });
+  it('maps fan speeds, the preheater and frost protection (live answers and the other states)', () => {
+    expect(apply(0x02, [0x04, 0x29])).toEqual({ supplyFanSpeed: 1065 });
+    expect(apply(0x03, [0x05, 0xa9])).toEqual({ exhaustFanSpeed: 1449 });
+    expect(apply(0x0f, [0x00, 0x01])).toEqual({ preheaterOn: false });
+    expect(apply(0x0f, [0x00, 0x02])).toEqual({ preheaterOn: true });
+    expect(apply(0x16, [0x00, 0x01])).toEqual({ frostProtection: false });
+    expect(apply(0x16, [0x00, 0x11])).toEqual({ frostProtection: false }); // 17 = NoFrost too
+    expect(apply(0x16, [0x00, 0x00])).toEqual({ frostProtection: false }); // initializing
+    expect(apply(0x16, [0x00, 0x03])).toEqual({ frostProtection: true }); // preheater
+    expect(apply(0x16, [0x00, 0x0b])).toEqual({ frostProtection: true }); // fan control curve 1
+  });
+
   it('handles negative temperatures, a dirty filter and odd answers', () => {
     expect(apply(0x08, [0xff, 0x9c])).toEqual({ outsideTemperature: -10 });
     expect(apply(0x18, [0x00, 0x01])).toEqual({ filterDirty: true });
@@ -70,7 +82,7 @@ describe('STATUS_READS', () => {
 });
 
 describe('startMonitor', () => {
-  const LIVE = { 0x01: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0 };
+  const LIVE = { 0x01: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0, 0x02: 0x0429, 0x03: 0x05a9, 0x0f: 1, 0x16: 1 };
 
   const setup = async (values: Record<number, number> = LIVE, pollIntervalMs = 60_000, errorCodes: number[] = []) => {
     const slaveValues = { ...values };
@@ -102,20 +114,29 @@ describe('startMonitor', () => {
     expect(adapter.inits).toBe(1);
     expect(state).toEqual({
       fanMode: 1, insideTemperature: 19.2, outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
+      supplyFanSpeed: 1065, exhaustFanSpeed: 1449, preheaterOn: false, frostProtection: false,
     });
-    expect(adapter.requests.map((r) => `${r.secondary.toString(16)} ${r.data.join(',')}`))
-      .toEqual(['22 1', '22 7', '22 8', '22 14', '22 24', '90 ', '22 0', '50 34', '50 35', '50 28']);
-    // Firmware is read once per monitor.
-    expect(health).toEqual([{ ok: 5, failed: 0 }]);
+    const hex = (n: number) => n.toString(16).padStart(2, '0');
+    expect(adapter.requests.map((r) => `${hex(r.secondary)} ${r.data.map(hex).join(',')}`)).toEqual([
+      '22 01', '22 07', '22 08', '22 0e', '22 18', '22 02', '22 03', '22 0f', '22 16', // every poll
+      '90 ', '22 00', // error list; firmware once per monitor
+      '50 21', '50 01', '50 02', '50 03', // flow per mode, once per connection
+      '50 24', '50 25', '50 22', '50 23', '50 1c', // hours, total flow, filter
+    ]);
+    expect(health).toEqual([{ ok: 9, failed: 0 }]);
     expect(diagnostics[0]).toEqual({
       unitFirmware: 'S1.04.02 0001',
       filter: { days: 0, usedM3: 3000, limitM3: 432_000 },
+      flowPerMode: [50, 100, 200, 300],
+      operatingHours: 122_295,
+      totalFlowM3: 12_802_000,
       adapterFirmware: 1,
       wifiRssi: -49,
       busVoltage: { max: 24, min: 13.9 },
       adapterTemperature: 47,
       adapterReset: { cause: 'power-on', restarts: 0 },
-      stats: { ok: 10, failed: 0, retries: 0 },
+      stats: { ok: 20, failed: 0, retries: 0 },
+      statsLastHour: { ok: 20, failed: 0, retries: 0 },
     });
   });
 
@@ -153,11 +174,11 @@ describe('startMonitor', () => {
   });
 
   it('reports failed reads and carries on', async () => {
-    const { state, errors, health } = await setup({ 0x01: 2, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4 });
+    const { state, errors, health } = await setup({ ...LIVE, 0x18: undefined as unknown as number });
     await waitFor(() => health.length === 1, 3_000);
     expect(errors[0]).toBe('40 22 18: timeout in ack');
-    expect(health).toEqual([{ ok: 4, failed: 1 }]);
-    expect(state.fanMode).toBe(2);
+    expect(health).toEqual([{ ok: 8, failed: 1 }]);
+    expect(state.fanMode).toBe(1);
   });
 
   it('is silent after stop()', async () => {
@@ -166,5 +187,17 @@ describe('startMonitor', () => {
     monitor.stop();
     await waitFor(() => adapter.clients === 0);
     expect(statuses).toEqual(['connecting', 'connected']);
+  });
+});
+
+describe('statsWindow', () => {
+  const HOUR = 60 * 60_000;
+  it('counts since the oldest snapshot within the hour', () => {
+    let snapshots = [{ at: 0, stats: { ok: 0, failed: 0, retries: 0 } }];
+    ({ snapshots } = statsWindow(snapshots, 10 * 60_000, { ok: 10, failed: 0, retries: 2 }));
+    const later = statsWindow(snapshots, HOUR + 5 * 60_000, { ok: 70, failed: 1, retries: 9 });
+    // The start snapshot is older than an hour now; the one at 10 min is the base.
+    expect(later.delta).toEqual({ ok: 60, failed: 1, retries: 7 });
+    expect(later.snapshots.map((x) => x.at)).toEqual([10 * 60_000, HOUR + 5 * 60_000]);
   });
 });

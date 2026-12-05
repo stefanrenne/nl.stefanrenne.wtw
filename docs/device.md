@@ -15,13 +15,15 @@ Driver `renovent-excellent` (`drivers/renovent-excellent/`), class `fan`, connec
 
 ## Settings
 
-`host` (text) and `port` (number, 9999). Changing either restarts the connection with the new
-values (`onSettings`); other changes don't touch it.
+`host` (text), `port` (number, 9999) and `poll_interval` (seconds, 15–600, default 60). Changing
+one of these restarts the connection with the new values (`onSettings`); other changes don't touch
+it.
 
 Group "Diagnostics", read-only labels written by the device: `unit_firmware`, `filter_usage`
-(days in use, m³ used of the notification limit, %), `adapter_wifi`,
+(days in use, m³ used of the notification limit, %), `flow_per_mode`, `operating_time` (counter
+×5 h, with years), `total_flow`, `adapter_wifi`,
 `adapter_bus_voltage`, `adapter_temperature`, `adapter_firmware`, `adapter_reset`, `reads` (ok /
-failed / retries since the app started).
+failed / retries since the app started), `reads_last_hour` (the same over the last hour).
 
 ## Runtime
 
@@ -31,12 +33,14 @@ a `createBus()` (connection with reconnect and 10 s idle watchdog, passive recei
 
 - passes on the flows of every `40 A0` telegram (every ~5 s);
 - reads the `40 22` values in `STATUS_READS` (fan mode, inside and outside temperature, bypass,
-  filter) right after connecting, every 60 s, and 1 s after the flows change (a new fan mode
+  filter, fan speeds, preheater, frost protection) right after connecting, every `poll_interval`
+  seconds (default 60), and 1 s after the flows change (a new fan mode
   shows up as new flows first, so a mode change reaches Homey within a few seconds);
 - reports failed reads through `onError` (the device logs them) and carries on, and after each
   poll how many reads succeeded (`onHealth`);
 - every 10 min (and right after connecting) also reads `40 90` (error list), once `40 22 00`
-  (unit firmware), the filter counters `40 50 22/23/1C`, and asks the adapter for INFO (firmware, Wi-Fi, bus voltage, temperature, last
+  (unit firmware), once per connection the flow per mode (`40 50 21/01/02/03`), the operating
+  time and total flow (`40 50 24/25`), the filter counters `40 50 22/23/1C`, and asks the adapter for INFO (firmware, Wi-Fi, bus voltage, temperature, last
   restart), reported with the bus statistics through `onDiagnostics`. Before the first poll of a
   connection it sends `INIT 0x01`, without which the adapter doesn't answer INFO.
 
@@ -69,6 +73,10 @@ disable the app first.
 | `bypass_status` | enum: initializing, opening, closing, open, closed, error, calibrating | `40 22 0E` |
 | `filter_dirty` | boolean, insights | `40 22 18` |
 | `alarm_generic` (title "Error") | boolean | `40 90`: true when the list has codes |
+| `fan_speed_supply` / `fan_speed_exhaust` | number, rpm, insights | `40 22 02` / `03` |
+| `preheater` | boolean, insights | `40 22 0F` = 2 (on) |
+| `frost_protection` | boolean, insights | `40 22 16` not 0, 1 or 17 (initializing / no frost) |
+| `fan_mode_level` | number 0–4, **hidden** (`uiComponent: null`), insights | copy of `fan_mode`: enum capabilities get no Insights graph |
 
 Custom capability icons are in `assets/capabilities/` (filled shapes only).
 
@@ -78,6 +86,7 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 |---|---|---|
 | `fan_mode_changed` (trigger) | the fan mode capability changes to another value; not for the first value of a new device, but yes for a change while the app was off | `mode` (0–4), `name` (locale `fan_mode.<n>`) |
 | `filter_dirty` (trigger) | `filter_dirty` goes from false to true | none |
+| `frost_protection_started` (trigger) | `frost_protection` goes from false to true | none |
 | `unit_error` (trigger) | the error list goes from empty to codes, or the codes change; not for errors already there before an app restart | `codes` ("12, 18") |
 | `fan_mode_is` (condition) | `fan_mode` equals the chosen mode (dropdown 0–4) | |
 | `bypass_is_open` (condition) | `bypass_status` is `open` (not opening/closing) | |

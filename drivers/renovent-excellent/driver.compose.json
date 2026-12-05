@@ -12,7 +12,12 @@
     "measure_temperature.outside",
     "bypass_status",
     "filter_dirty",
-    "alarm_generic"
+    "alarm_generic",
+    "fan_speed_supply",
+    "fan_speed_exhaust",
+    "preheater",
+    "frost_protection",
+    "fan_mode_level"
   ],
   "capabilitiesOptions": {
     "measure_temperature.inside": {
@@ -40,6 +45,11 @@
   "connectivity": [
     "lan"
   ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
   "pair": [
     {
       "id": "connect"

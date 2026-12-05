@@ -35,26 +35,19 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
   show in the "Filter in use" diagnostics label. **Check around 2026-12-08** that both counters
   run; then add the capabilities "Filter used" (%) and "Filter days left" (estimated from the
   average flow), and a trigger "Filter needs replacing within N days".
-- [ ] **[write] Reset the filter notification** after a filter change (`40 91`, `0x0100` filter,
-  `0x0001` errors): action card plus a maintenance action "Filter replaced". It resets the counter
-  in the unit, so only after approval.
+- [ ] **[write] Reset the filter notification** after a filter change (`40 91`): action card plus
+  a maintenance action "Filter replaced". The two ebusd configs disagree on the values (`0x0001` /
+  `0x0100` for filter vs. errors; docs/ebus.md), so find out which is right first. It resets the
+  counter in the unit, so only after approval.
 - [ ] **Error codes**: `alarm_generic` and "The unit reports an error" exist (0.3.0), but the
   `40 90` format is inferred from an answer without errors. Verify it when the unit shows an error
   (or from the Brink service tool), and add a table of known codes with their meaning to the docs
   and the trigger tokens.
-- [ ] **[read] Fan speed and status**: `40 22 02/03` (supply/exhaust fan rpm), `40 22 11`
-  (FanStatus) as extra capabilities or diagnostics. Rpm rising at the same flow is an early sign of
-  a clogged filter or a failing fan.
-- [ ] **[read] Preheater and frost protection**: `40 22 0F/10` (preheater status/power) and
-  `40 22 16` (FrostStatus). Capability "Frost protection active" + trigger; explains lower flows
-  in winter.
+- [ ] **Fan speed trend**: rpm rising at the same flow means a clogged filter or a worn fan. The
+  rpm capabilities exist (0.4.0); a trigger needs a baseline per mode, learned over weeks.
 - [ ] **[read] Energy estimate.** Homey energy (`measure_power` with `energy.approximation`):
   estimate the fan power from the flow (Brink datasheet curve for the Excellent 400), plus the
   preheater power when it is on. Mark it as an estimate in the UI.
-- [ ] **[read] Operating hours and total airflow**: `40 50 24` (×5 hours), `40 50 25`
-  (×1000 m³) as device info or a maintenance view.
-- [ ] **[read] Flow per mode as read-only settings labels**: `40 50 21/01/02/03` (now 50 / 100 /
-  200 / 300), read once at startup. Shows what "mode 2" means in m³/h.
 - [ ] **[read] Model check at pairing**: `40 22 04` (DipswitchValue) reads 29 on this unit,
   which is not in the config's table (5 = Excellent 400 Basic). Not usable as is; find out what
   29 means before relying on it.
@@ -83,12 +76,8 @@ Document these as example flows in README.md; build app-side logic only where a 
   filter at a glance.
 - [ ] **Pairing by discovery**: check whether the adapter announces itself over mDNS
   (`ebus-148f5c`); if so, offer it in pairing instead of typing the IP address.
-- [ ] **Poll interval setting** (default 60 s, minimum 15 s).
-- [ ] **Insights for the fan mode**: enum capabilities have no insights; add a hidden number
-  capability, or a "time per mode" statistic.
-- [ ] Driver images (`drivers/renovent-excellent/assets/images/`).
-- [ ] App images (small/large/xlarge) for publishing.
-- [ ] GitHub workflows (validate, version, publish) like the other apps.
+- [ ] Add the `HOMEY_PAT` secret to the GitHub repository (maintainer), needed by the publish
+  workflow.
 - [ ] More languages (`homey-translate` skill) once the texts are stable.
 - [ ] App Store publication: `--level publish` / `verified`, README.txt review, community topic.
 
@@ -99,8 +88,8 @@ Document these as example flows in README.md; build app-side logic only where a 
 - [ ] Record a live capture that includes our own read requests (`--record` for
   `bin/ebus-read.mts`) and use it as a receiver fixture, including the Renovent's repeated
   response.
-- [ ] Retries per hour (now: a running total in the "Reads" diagnostics label), and the
-  Renovent's repeated responses, to judge the Wi-Fi link over time.
+- [ ] The Renovent's repeated responses (because our ACK is late over Wi-Fi) aren't counted
+  yet; retries per hour are (0.4.0, "Reads in the last hour").
 - [ ] One client at a time: find out whether the adapter offers a second port or a read-only
   mode. Otherwise consider a small TCP relay in the app (for ebusd or the CLIs next to the app),
   only if there's a real need.

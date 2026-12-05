@@ -29,6 +29,25 @@
         "value": 9999,
         "min": 1,
         "max": 65535
+      },
+      {
+        "id": "poll_interval",
+        "type": "number",
+        "label": {
+          "en": "Read interval",
+          "nl": "Uitleesinterval"
+        },
+        "units": {
+          "en": "s",
+          "nl": "s"
+        },
+        "value": 60,
+        "min": 15,
+        "max": 600,
+        "hint": {
+          "en": "How often the fan mode, temperatures and status are read. The air flow arrives every ~5 s regardless, and a change of fan mode is read right away.",
+          "nl": "Hoe vaak de ventilatiestand, temperaturen en status worden uitgelezen. Het debiet komt hoe dan ook elke ~5 s binnen, en een andere stand wordt meteen uitgelezen."
+        }
       }
     ]
   },
@@ -60,6 +79,41 @@
           "en": "Counted by the unit since the last filter replacement. The unit reports a dirty filter when the air volume reaches the limit.",
           "nl": "Geteld door de unit sinds de laatste filterwissel. De unit meldt een vervuild filter wanneer de luchthoeveelheid de grens bereikt."
         }
+      },
+      {
+        "id": "flow_per_mode",
+        "type": "label",
+        "label": {
+          "en": "Flow per mode (absent / 1 / 2 / 3)",
+          "nl": "Debiet per stand (afwezig / 1 / 2 / 3)"
+        },
+        "value": "",
+        "hint": {
+          "en": "Set by the installer.",
+          "nl": "Ingesteld door de installateur."
+        }
+      },
+      {
+        "id": "operating_time",
+        "type": "label",
+        "label": {
+          "en": "Operating time",
+          "nl": "Bedrijfsuren"
+        },
+        "value": "",
+        "hint": {
+          "en": "As counted by the unit. The unit's counter is read as 5-hour units; this matches the total air volume, but is not verified otherwise.",
+          "nl": "Zoals de unit telt. De teller wordt gelezen in eenheden van 5 uur; dat past bij de totale luchthoeveelheid, maar is verder niet geverifieerd."
+        }
+      },
+      {
+        "id": "total_flow",
+        "type": "label",
+        "label": {
+          "en": "Total air volume",
+          "nl": "Totale luchthoeveelheid"
+        },
+        "value": ""
       },
       {
         "id": "adapter_wifi",
@@ -118,6 +172,15 @@
           "en": "Since the app started. Many retries point to a weak connection between the adapter and the network.",
           "nl": "Sinds de app is gestart. Veel herhalingen wijzen op een zwakke verbinding tussen de adapter en het netwerk."
         }
+      },
+      {
+        "id": "reads_last_hour",
+        "type": "label",
+        "label": {
+          "en": "Reads in the last hour (ok / failed / retries)",
+          "nl": "Uitlezingen afgelopen uur (gelukt / mislukt / herhaald)"
+        },
+        "value": ""
       }
     ]
   }

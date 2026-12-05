@@ -43,3 +43,12 @@ Finished items from `TODO.md`, with the context worth keeping.
   - Explored live but not built: the filter counters read 0 and the warning-days parameter is not
     supported (see TODO); the model code reads 29, which the config doesn't know; no humidity
     sensor.
+
+- **More read-only values, images and workflows** (2026-12-05, 0.4.0).
+  - Fan speeds, preheater and frost protection (with a trigger), flow per mode, operating hours
+    and total flow in the diagnostics, an adjustable read interval, reads per hour, and a hidden
+    number copy of the fan mode for Insights.
+  - App, device and store images from `scripts/images.mjs`; GitHub workflows copied from
+    mahlkonig-sync; `homey app validate --level verified` passes.
+  - Research in the pvyleta configs: the matching file for firmware 1.04.02, units of operating
+    time and total flow, the `40 91` disagreement, no error-code table (docs/ebus.md).

@@ -18,7 +18,7 @@ which also covers `lib/` and `bin/`), then runs vitest.
 | `monitor.test.mts` | `flowsFromTelegram`, `probe`, `STATUS_READS` (live answers), `startMonitor` polling and flow-change polling |
 | `device.test.mts` | the device with a stub monitor (availability, capability mapping, triggers, migration, settings) and once end to end |
 | `driver.test.mts` | `parseAdapter` and the pair handlers (probe stubbed) |
-| `manifest.test.mts` | version in three places, locale key parity, en+nl in compose files, capability icons, driver capabilities defined |
+| `manifest.test.mts` | version in three places, locale key parity, en+nl in compose files, capability icons, driver capabilities defined, image sizes |
 
 ## Helpers and fixtures
 
@@ -36,7 +36,8 @@ the test when and in which fan mode a capture was made. `capture-idle.bin`: 2026
 - `fakeAdapter({ slave })`: a TCP server on 127.0.0.1 that plays the adapter. `send(symbols)` writes
   bus symbols in the enhanced protocol; `dropClients()` simulates a lost link. With `slave` it also
   plays arbitration and a slave: START → STARTED, an echo per SEND, then ACK + the slave's answer
-  (`renoventSlave(values, errorCodes)` answers `40 22` reads, the firmware `40 22 00` and `40 90`).
+  (`renoventSlave(values, errorCodes)` answers `40 22` reads, the firmware `40 22 00`, `40 90`, and
+  `40 50` with `LIVE_PARAMETERS`).
   It answers INIT and, after an INIT, INFO with `LIVE_INFO`. `control.loseNext` makes arbitration
   fail.
   `requests` lists what the slave was asked. Remember to `send([0xaa])` once: the framer only starts

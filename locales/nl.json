@@ -25,7 +25,8 @@
   },
   "diagnostics": {
     "unknown": "Onbekend",
-    "filter": "__days__ dagen, __used__ van __limit__ m³ (__percent__%)"
+    "filter": "__days__ dagen, __used__ van __limit__ m³ (__percent__%)",
+    "operating_time": "__hours__ uur (≈ __years__ jaar)"
   },
   "warnings": {
     "no_answer": "De unit beantwoordt geen leesverzoeken; alleen het debiet is actueel.",

@@ -25,7 +25,8 @@
   },
   "diagnostics": {
     "unknown": "Unknown",
-    "filter": "__days__ days, __used__ of __limit__ m³ (__percent__%)"
+    "filter": "__days__ days, __used__ of __limit__ m³ (__percent__%)",
+    "operating_time": "__hours__ h (≈ __years__ years)"
   },
   "warnings": {
     "no_answer": "The unit doesn't answer read requests; only the air flow is up to date.",

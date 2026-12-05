@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Supply fan speed",
+    "nl": "Toerental toevoerventilator"
+  },
+  "units": {
+    "en": "rpm",
+    "nl": "tpm"
+  },
+  "decimals": 0,
+  "min": 0,
+  "max": 5000,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/fan_speed.svg"
+}

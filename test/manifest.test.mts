@@ -75,3 +75,25 @@ describe('capabilities', () => {
     }
   });
 });
+
+/** Width and height from a PNG header. */
+const pngSize = (file: string) => {
+  const b = fs.readFileSync(file);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+};
+
+describe('images', () => {
+  it('has the app and driver images in the sizes Homey expects', () => {
+    const app = json('.homeycompose/app.json').images;
+    expect(pngSize(`.${app.small}`)).toEqual([250, 175]);
+    expect(pngSize(`.${app.large}`)).toEqual([500, 350]);
+    expect(pngSize(`.${app.xlarge}`)).toEqual([1000, 700]);
+    for (const driver of fs.readdirSync('drivers')) {
+      const dir = `drivers/${driver}/assets`;
+      expect(fs.existsSync(`${dir}/icon.svg`)).toBe(true);
+      expect(pngSize(`${dir}/images/small.png`)).toEqual([75, 75]);
+      expect(pngSize(`${dir}/images/large.png`)).toEqual([500, 500]);
+      expect(pngSize(`${dir}/images/xlarge.png`)).toEqual([1000, 1000]);
+    }
+  });
+});

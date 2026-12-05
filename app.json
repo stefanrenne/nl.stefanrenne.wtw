@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.stefanrenne.wtw",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "platforms": [
@@ -28,6 +28,11 @@
   "support": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues",
   "bugs": {
     "url": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues"
+  },
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
   },
   "flow": {
     "triggers": [
@@ -111,6 +116,24 @@
             "example": "12"
           }
         ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      },
+      {
+        "id": "frost_protection_started",
+        "title": {
+          "en": "Frost protection started",
+          "nl": "De vorstbeveiliging is begonnen"
+        },
+        "hint": {
+          "en": "Fires when the unit starts protecting its heat exchanger against frost (preheater or lower fan speed). The air flow may drop meanwhile.",
+          "nl": "Gaat af wanneer de unit de warmtewisselaar tegen bevriezing gaat beschermen (voorverwarmer of lager toerental). Het debiet kan in die tijd lager zijn."
+        },
         "args": [
           {
             "type": "device",
@@ -229,7 +252,12 @@
         "measure_temperature.outside",
         "bypass_status",
         "filter_dirty",
-        "alarm_generic"
+        "alarm_generic",
+        "fan_speed_supply",
+        "fan_speed_exhaust",
+        "preheater",
+        "frost_protection",
+        "fan_mode_level"
       ],
       "capabilitiesOptions": {
         "measure_temperature.inside": {
@@ -257,6 +285,11 @@
       "connectivity": [
         "lan"
       ],
+      "images": {
+        "small": "/drivers/renovent-excellent/assets/images/small.png",
+        "large": "/drivers/renovent-excellent/assets/images/large.png",
+        "xlarge": "/drivers/renovent-excellent/assets/images/xlarge.png"
+      },
       "pair": [
         {
           "id": "connect"
@@ -305,6 +338,25 @@
               "value": 9999,
               "min": 1,
               "max": 65535
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Read interval",
+                "nl": "Uitleesinterval"
+              },
+              "units": {
+                "en": "s",
+                "nl": "s"
+              },
+              "value": 60,
+              "min": 15,
+              "max": 600,
+              "hint": {
+                "en": "How often the fan mode, temperatures and status are read. The air flow arrives every ~5 s regardless, and a change of fan mode is read right away.",
+                "nl": "Hoe vaak de ventilatiestand, temperaturen en status worden uitgelezen. Het debiet komt hoe dan ook elke ~5 s binnen, en een andere stand wordt meteen uitgelezen."
+              }
             }
           ]
         },
@@ -336,6 +388,41 @@
                 "en": "Counted by the unit since the last filter replacement. The unit reports a dirty filter when the air volume reaches the limit.",
                 "nl": "Geteld door de unit sinds de laatste filterwissel. De unit meldt een vervuild filter wanneer de luchthoeveelheid de grens bereikt."
               }
+            },
+            {
+              "id": "flow_per_mode",
+              "type": "label",
+              "label": {
+                "en": "Flow per mode (absent / 1 / 2 / 3)",
+                "nl": "Debiet per stand (afwezig / 1 / 2 / 3)"
+              },
+              "value": "",
+              "hint": {
+                "en": "Set by the installer.",
+                "nl": "Ingesteld door de installateur."
+              }
+            },
+            {
+              "id": "operating_time",
+              "type": "label",
+              "label": {
+                "en": "Operating time",
+                "nl": "Bedrijfsuren"
+              },
+              "value": "",
+              "hint": {
+                "en": "As counted by the unit. The unit's counter is read as 5-hour units; this matches the total air volume, but is not verified otherwise.",
+                "nl": "Zoals de unit telt. De teller wordt gelezen in eenheden van 5 uur; dat past bij de totale luchthoeveelheid, maar is verder niet geverifieerd."
+              }
+            },
+            {
+              "id": "total_flow",
+              "type": "label",
+              "label": {
+                "en": "Total air volume",
+                "nl": "Totale luchthoeveelheid"
+              },
+              "value": ""
             },
             {
               "id": "adapter_wifi",
@@ -394,6 +481,15 @@
                 "en": "Since the app started. Many retries point to a weak connection between the adapter and the network.",
                 "nl": "Sinds de app is gestart. Veel herhalingen wijzen op een zwakke verbinding tussen de adapter en het netwerk."
               }
+            },
+            {
+              "id": "reads_last_hour",
+              "type": "label",
+              "label": {
+                "en": "Reads in the last hour (ok / failed / retries)",
+                "nl": "Uitlezingen afgelopen uur (gelukt / mislukt / herhaald)"
+              },
+              "value": ""
             }
           ]
         }
@@ -532,6 +628,59 @@
       "insights": false,
       "icon": "/assets/capabilities/fan_mode.svg"
     },
+    "fan_mode_level": {
+      "type": "number",
+      "title": {
+        "en": "Fan mode (graph)",
+        "nl": "Ventilatiestand (grafiek)"
+      },
+      "decimals": 0,
+      "min": 0,
+      "max": 4,
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "insights": true,
+      "icon": "/assets/capabilities/fan_mode.svg"
+    },
+    "fan_speed_exhaust": {
+      "type": "number",
+      "title": {
+        "en": "Exhaust fan speed",
+        "nl": "Toerental afvoerventilator"
+      },
+      "units": {
+        "en": "rpm",
+        "nl": "tpm"
+      },
+      "decimals": 0,
+      "min": 0,
+      "max": 5000,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/fan_speed.svg"
+    },
+    "fan_speed_supply": {
+      "type": "number",
+      "title": {
+        "en": "Supply fan speed",
+        "nl": "Toerental toevoerventilator"
+      },
+      "units": {
+        "en": "rpm",
+        "nl": "tpm"
+      },
+      "decimals": 0,
+      "min": 0,
+      "max": 5000,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/fan_speed.svg"
+    },
     "filter_dirty": {
       "type": "boolean",
       "title": {
@@ -551,6 +700,46 @@
         "nl": "Filter schoon"
       },
       "icon": "/assets/capabilities/filter_dirty.svg"
+    },
+    "frost_protection": {
+      "type": "boolean",
+      "title": {
+        "en": "Frost protection",
+        "nl": "Vorstbeveiliging"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Frost protection active",
+        "nl": "Vorstbeveiliging actief"
+      },
+      "insightsTitleFalse": {
+        "en": "Frost protection idle",
+        "nl": "Vorstbeveiliging niet actief"
+      },
+      "icon": "/assets/capabilities/frost_protection.svg"
+    },
+    "preheater": {
+      "type": "boolean",
+      "title": {
+        "en": "Preheater",
+        "nl": "Voorverwarmer"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Preheater on",
+        "nl": "Voorverwarmer aan"
+      },
+      "insightsTitleFalse": {
+        "en": "Preheater off",
+        "nl": "Voorverwarmer uit"
+      },
+      "icon": "/assets/capabilities/preheater.svg"
     },
     "supply_flow": {
       "type": "number",

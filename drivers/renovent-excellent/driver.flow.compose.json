@@ -66,6 +66,17 @@
           "example": "12"
         }
       ]
+    },
+    {
+      "id": "frost_protection_started",
+      "title": {
+        "en": "Frost protection started",
+        "nl": "De vorstbeveiliging is begonnen"
+      },
+      "hint": {
+        "en": "Fires when the unit starts protecting its heat exchanger against frost (preheater or lower fan speed). The air flow may drop meanwhile.",
+        "nl": "Gaat af wanneer de unit de warmtewisselaar tegen bevriezing gaat beschermen (voorverwarmer of lager toerental). Het debiet kan in die tijd lager zijn."
+      }
     }
   ],
   "conditions": [

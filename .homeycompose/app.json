@@ -1,6 +1,6 @@
 {
   "id": "nl.stefanrenne.wtw",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "platforms": [
@@ -27,5 +27,10 @@
   "support": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues",
   "bugs": {
     "url": "https://github.com/stefanrenne/nl.stefanrenne.wtw/issues"
+  },
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
   }
 }

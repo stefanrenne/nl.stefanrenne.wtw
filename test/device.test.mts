@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import RenoventDevice, { CAPABILITIES, diagnosticsSettings } from '../drivers/renovent-excellent/device.mts';
+import RenoventDevice, { CAPABILITIES, FAN_MODE_LEVEL, diagnosticsSettings } from '../drivers/renovent-excellent/device.mts';
 import type { ConnectionStatus } from '../lib/ebus/index.mts';
 import type { Diagnostics, MonitorOptions } from '../lib/renoventMonitor.mts';
 import { OBSERVED, fakeAdapter, fakeHomey, renoventSlave, syn, waitFor } from './helpers.mts';
@@ -13,7 +13,7 @@ type FakeDevice = RenoventDevice & {
   capabilityWrites: [string, unknown][],
 };
 
-const ALL = Object.values(CAPABILITIES);
+const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL];
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
@@ -72,14 +72,16 @@ describe('Renovent device', () => {
     const state = {
       fanMode: 1 as const, supplyFlow: 100, exhaustFlow: 100, insideTemperature: 19.2,
       outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
+      supplyFanSpeed: 1065, exhaustFanSpeed: 1449, preheaterOn: false, frostProtection: false,
     };
     await t.update(state);
     await t.update(state);
     expect(Object.fromEntries(t.device.capabilityWrites)).toEqual({
       fan_mode: '1', supply_flow: 100, exhaust_flow: 100, 'measure_temperature.inside': 19.2,
       'measure_temperature.outside': 10.8, bypass_status: 'closed', filter_dirty: false, alarm_generic: false,
+      fan_speed_supply: 1065, fan_speed_exhaust: 1449, preheater: false, frost_protection: false, fan_mode_level: 1,
     });
-    expect(t.device.capabilityWrites).toHaveLength(8);
+    expect(t.device.capabilityWrites).toHaveLength(13);
   });
 
   it('fires "fan mode changed" on a change, not on the first value', async () => {
@@ -106,13 +108,33 @@ describe('Renovent device', () => {
     expect(t.homey.triggered).toEqual([['filter_dirty', undefined]]);
   });
 
-  it('restarts the monitor only when host or port change', async () => {
+  it('restarts the monitor only when host, port or the read interval change', async () => {
     const t = await withStubMonitor();
+    expect(t.monitor.pollIntervalMs).toBe(60_000);
     await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999 }, changedKeys: ['host'] });
     expect(t.stops).toBe(1);
     expect(t.monitor.host).toBe('10.0.0.2');
-    await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999 }, changedKeys: [] });
-    expect(t.stops).toBe(1);
+    await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999, poll_interval: 30 }, changedKeys: ['poll_interval'] });
+    expect(t.stops).toBe(2);
+    expect(t.monitor.pollIntervalMs).toBe(30_000);
+    await t.device.onSettings({ newSettings: { host: '10.0.0.2', port: 9999 }, changedKeys: ['adapter_wifi'] });
+    expect(t.stops).toBe(2);
+  });
+
+  it('keeps the hidden fan-mode number in step, also for a device that only had the enum', async () => {
+    const t = await withStubMonitor({ values: { fan_mode: '2' } });
+    await t.update({ fanMode: 2 });
+    expect(t.device.getCapabilityValue(FAN_MODE_LEVEL)).toBe(2);
+    await t.update({ fanMode: 0 });
+    expect(t.device.getCapabilityValue(FAN_MODE_LEVEL)).toBe(0);
+  });
+
+  it('fires "frost protection started" when it becomes active', async () => {
+    const t = await withStubMonitor();
+    await t.update({ frostProtection: false });
+    await t.update({ frostProtection: true });
+    await t.update({ frostProtection: true });
+    expect(t.homey.triggered).toEqual([['frost_protection_started', undefined]]);
   });
 
   it('works end to end against a fake adapter and slave', async () => {
@@ -132,8 +154,10 @@ describe('Renovent device', () => {
 });
 
 const DIAGNOSTICS: Diagnostics = {
-  unitFirmware: 'S1.04.02 0001', filter: { days: 12, usedM3: 29_000, limitM3: 432_000 }, adapterFirmware: 1, wifiRssi: -49, busVoltage: { max: 24, min: 13.9 },
+  unitFirmware: 'S1.04.02 0001', filter: { days: 12, usedM3: 29_000, limitM3: 432_000 },
+  flowPerMode: [50, 100, 200, 300], operatingHours: 122_295, totalFlowM3: 12_802_000, adapterFirmware: 1, wifiRssi: -49, busVoltage: { max: 24, min: 13.9 },
   adapterTemperature: 47, adapterReset: { cause: 'power-on', restarts: 0 }, stats: { ok: 120, failed: 1, retries: 4 },
+  statsLastHour: { ok: 60, failed: 0, retries: 2 },
 };
 
 describe('Renovent device: errors, warnings and diagnostics', () => {
@@ -173,6 +197,10 @@ describe('Renovent device: errors, warnings and diagnostics', () => {
     expect(t.device.settings).toMatchObject({
       unit_firmware: 'S1.04.02 0001',
       filter_usage: 'diagnostics.filter {"days":12,"used":29000,"limit":432000,"percent":7}',
+      flow_per_mode: '50 / 100 / 200 / 300 m³/h',
+      operating_time: 'diagnostics.operating_time {"hours":122295,"years":"14.0"}',
+      total_flow: '12802000 m³',
+      reads_last_hour: '60 / 0 / 2',
       adapter_wifi: '-49 dBm', adapter_bus_voltage: '13.9–24.0 V',
       adapter_temperature: '47 °C', adapter_firmware: '1', adapter_reset: 'power-on (0)', reads: '120 / 1 / 4',
     });
@@ -185,8 +213,9 @@ describe('Renovent device: errors, warnings and diagnostics', () => {
 
   it('shows unknown diagnostics as such', () => {
     const none: Diagnostics = {
-      unitFirmware: null, filter: null, adapterFirmware: null, wifiRssi: null, busVoltage: null,
-      adapterTemperature: null, adapterReset: null, stats: { ok: 0, failed: 0, retries: 0 },
+      unitFirmware: null, filter: null, flowPerMode: null, operatingHours: null, totalFlowM3: null,
+      adapterFirmware: null, wifiRssi: null, busVoltage: null, adapterTemperature: null, adapterReset: null,
+      stats: { ok: 0, failed: 0, retries: 0 }, statsLastHour: { ok: 0, failed: 0, retries: 0 },
     };
     expect(diagnosticsSettings(none, (k) => k)).toMatchObject({ adapter_wifi: 'diagnostics.unknown', unit_firmware: 'diagnostics.unknown' });
   });

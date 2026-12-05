@@ -24,13 +24,14 @@ npm test                                        # type-check the tests, then vit
 npm run test:watch
 npx vitest run test/telegram.test.mts           # one file
 npx vitest run -t "NAK"                         # tests by name
-homey app validate --level debug                # until images exist; then --level verified
+homey app validate --level verified             # what CI runs, after lint and test
 homey app run                                   # run on a Homey Pro in debug mode
 npm run listen -- --changes                     # read-only live bus listener (docs/ebus.md)
 node bin/ebus-listen.mts --record cap.bin       # also save the raw adapter bytes (test fixture)
 node bin/ebus-listen.mts --replay cap.bin       # decode a capture offline
 node bin/ebus-read.mts 01 07 08                 # read requests 40 22 <id> (or --pbsb 4050); nothing else
 homey api apps disable-app --id nl.stefanrenne.wtw   # free the adapter for the CLIs (enable-app after)
+npm install --no-save sharp && node scripts/images.mjs  # regenerate every icon and image (docs/images.md)
 ```
 
 Node ≥ 22.18 runs the `.mts` sources directly (type stripping), so `bin/` needs no build. That is
@@ -93,6 +94,8 @@ finish an item, move it to `COMPLETED.md` in the same change. The "Known issues"
   availability, capabilities, and the one-client limit.
 - `docs/requirements.md`: what the app must do, including the maintainer's decisions.
 - `docs/testing.md`: test setup, helpers, fixtures and conventions.
+- `docs/images.md`: the app icon, device icon and store images, and how `scripts/images.mjs`
+  generates them.
 
 **Every change must update `docs/`.** In the same change as the code, update the affected
 `docs/*.md`. If the change introduces an area that no existing file covers (the device, flow cards,
@@ -165,20 +168,24 @@ When finishing a feature, check both before committing.
     and non-master addresses as its own address. Also `init()` / `info()` for the adapter itself
     (INFO needs `INIT 0x01` first) and `stats` (ok / failed / retries).
   - `adapterInfo.mts`: parsers for the INFO answers (version, Wi-Fi RSSI, bus voltage, …).
+- **`scripts/images.mjs`**: generates every icon and image (docs/images.md).
   - `format.mts`: one-line rendering of events for the CLI and logs.
 - **`bin/ebus-listen.mts`**: the read-only listener CLI on top of `lib/ebus/`.
 - **`lib/renoventMonitor.mts`** (no Homey imports) owns one `createBus()` and turns the bus into
-  `RenoventState` updates: flows from `40 A0`, and the `STATUS_READS` (`40 22`) right after
-  connecting, every 60 s and 1 s after the flows change; every 10 min the error list (`40 90`),
-  the unit firmware and the adapter diagnostics (after `INIT 0x01`). After `stop()` it reports
+  `RenoventState` updates: flows from `40 A0`, and the `STATUS_READS` (`40 22`: fan mode,
+  temperatures, bypass, filter, fan speeds, preheater, frost) right after connecting, every
+  `poll_interval` (60 s) and 1 s after the flows change; every 10 min the error list (`40 90`),
+  the unit firmware, flow per mode, operating hours, total flow, filter counters and the adapter
+  diagnostics (after `INIT 0x01`), with read statistics over the last hour (`statsWindow`). After `stop()` it reports
   nothing.
 - **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
   the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
   host/port as settings.
 - **`drivers/renovent-excellent/device.mts`**: a thin wrapper around `startMonitor()`. Connection
   status → availability; state → the capabilities in `CAPABILITIES` (only on change), firing
-  `fan_mode_changed`, `filter_dirty` and `unit_error`; poll health and Wi-Fi → warnings;
-  diagnostics → label settings; host/port settings change → restart; adds missing capabilities on
+  `fan_mode_changed`, `filter_dirty`, `unit_error` and `frost_protection_started`; keeps the
+  hidden `fan_mode_level` (a number, for Insights) in step with `fan_mode`; poll health and Wi-Fi → warnings;
+  diagnostics → label settings; host/port/poll_interval change → restart; adds missing capabilities on
   init. `driver.mts` registers the condition cards. `probe` and `startMonitor` are injectable fields for tests.
 - **`app.mts`**: the Homey app; only logs.
 
@@ -208,8 +215,16 @@ Then add the release's entry to `.homeychangelog.json` (en and nl). Use user-fac
 describes what changed for the user, not the commit subjects, and skip anything that only touches
 docs. Run `homey app validate --level publish` before committing.
 
-There are no GitHub workflows yet. When they are added, follow the other apps
-(`homey-app-validate.yml`, `homey-app-version.yml`, `homey-app-publish.yml`) and describe them here.
+Workflows in `.github/workflows/` (the same as the other apps):
+
+- `homey-app-validate.yml` runs on every push and PR: `npm install`, `npm run lint`, `npm test`,
+  then `homey app validate --level verified`. It also auto-merges Dependabot PRs that pass.
+- `homey-app-version.yml` (manual, inputs `version` = major/minor/patch and `changelog`) bumps the
+  version with `athombv/github-action-homey-app-version` (after lint and test), syncs `package.json`
+  with `npm version … --no-git-tag-version`, commits, tags and creates a GitHub release.
+- `homey-app-publish.yml` (manual) runs `npm install`, lint and test, and publishes with
+  `athombv/github-action-homey-app-publish`. It needs the `HOMEY_PAT` secret, which the maintainer
+  has to add to the repository first.
 
 Each published version stands on its own. `homey app publish` uploads it as a **test** version
 that is reachable only by its own link, and **certifying it promotes that version to live**,

@@ -40,7 +40,15 @@ export type RenoventState = {
   filterDirty: boolean,
   /** Error codes from `40 90` (empty: no error). */
   errors: number[],
+  supplyFanSpeed: number,
+  exhaustFanSpeed: number,
+  preheaterOn: boolean,
+  /** Frost protection is doing something (anything but initializing / no frost). */
+  frostProtection: boolean,
 };
+
+/** FrostStatus values that mean "nothing to do": initializing, no frost (1 and 17). */
+const NO_FROST = new Set([0, 1, 17]);
 
 type StatusRead = { id: number, apply: (data: number[]) => Partial<RenoventState> | null };
 
@@ -55,6 +63,11 @@ export const STATUS_READS: StatusRead[] = [
   { id: 0x08, apply: (d) => { const v = temperature(d); return v === null ? null : { outsideTemperature: v }; } },
   { id: 0x0e, apply: (d) => { const v = u16(d); return v === null ? null : { bypass: BYPASS_STATUS[v] ?? 'error' }; } },
   { id: 0x18, apply: (d) => { const v = u16(d); return v === null ? null : { filterDirty: v === 1 }; } },
+  { id: 0x02, apply: (d) => { const v = u16(d); return v === null ? null : { supplyFanSpeed: v }; } },
+  { id: 0x03, apply: (d) => { const v = u16(d); return v === null ? null : { exhaustFanSpeed: v }; } },
+  // PreheaterStatus: 0 initializing, 1 off, 2 on.
+  { id: 0x0f, apply: (d) => { const v = u16(d); return v === null ? null : { preheaterOn: v === 2 }; } },
+  { id: 0x16, apply: (d) => { const v = u16(d); return v === null ? null : { frostProtection: !NO_FROST.has(v) }; } },
 ];
 
 /** About the unit and the adapter; refreshed every `slowIntervalMs`. Fields are null when unknown. */
@@ -67,12 +80,20 @@ export type FilterUsage = { days: number, usedM3: number, limitM3: number };
 export type Diagnostics = {
   unitFirmware: string | null,
   filter: FilterUsage | null,
+  /** Configured flow (m³/h) for absent, mode 1, 2, 3 (`40 50 21/01/02/03`). */
+  flowPerMode: number[] | null,
+  /** `40 50 24` ×5 hours; consistent with the total flow, not otherwise verified. */
+  operatingHours: number | null,
+  /** `40 50 25` ×1000 m³. */
+  totalFlowM3: number | null,
   adapterFirmware: number | null,
   wifiRssi: number | null,
   busVoltage: { min: number, max: number } | null,
   adapterTemperature: number | null,
   adapterReset: { cause: string, restarts: number } | null,
   stats: BusStats,
+  /** The same counters over roughly the last hour (or since connecting, when shorter). */
+  statsLastHour: BusStats,
 };
 
 /** Per fast poll: how many of the `STATUS_READS` succeeded. */
@@ -98,6 +119,26 @@ export type MonitorOptions = {
 
 export type Monitor = { stop(): void };
 
+export type StatsSnapshot = { at: number, stats: BusStats };
+
+/**
+ * Pure: add a snapshot of the running bus counters, drop the ones older than `windowMs`, and
+ * return the counters over that window (from the oldest snapshot kept to now).
+ */
+export const statsWindow = (
+  snapshots: readonly StatsSnapshot[],
+  now: number,
+  stats: BusStats,
+  windowMs = 60 * 60_000,
+): { snapshots: StatsSnapshot[], delta: BusStats } => {
+  const kept = [...snapshots.filter((x) => now - x.at <= windowMs), { at: now, stats }];
+  const base = kept[0].stats;
+  return {
+    snapshots: kept,
+    delta: { ok: stats.ok - base.ok, failed: stats.failed - base.failed, retries: stats.retries - base.retries },
+  };
+};
+
 const hexId = (pbsb: string, id?: number) => `${pbsb}${id === undefined ? '' : ` ${id.toString(16).padStart(2, '0')}`}`;
 const ascii = (d: number[]) => String.fromCharCode(...d.filter((b) => b >= 0x20 && b < 0x7f)).trim();
 
@@ -114,6 +155,9 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
   let initialized = false;
   let lastSlowAt = -Infinity;
   let unitFirmware: string | null = null;
+  let flowPerMode: number[] | null = null;
+  /** Bus stats over time, to report the last hour. */
+  let snapshots: StatsSnapshot[] = [{ at: Date.now(), stats: { ok: 0, failed: 0, retries: 0 } }];
 
   const schedule = (ms: number) => {
     if (stopped) return;
@@ -155,6 +199,14 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
       const r = await read(0x50, [id]);
       return r.ok && r.data.length >= 2 ? (r.data[0] << 8) | r.data[1] : null;
     };
+    if (flowPerMode === null) {
+      const modes: (number | null)[] = [];
+      for (const id of [0x21, 0x01, 0x02, 0x03]) modes.push(await parameter(id));
+      if (stopped) return;
+      if (modes.every((m) => m !== null)) flowPerMode = modes as number[];
+    }
+    const hours = await parameter(0x24);
+    const total = await parameter(0x25);
     const days = await parameter(0x22);
     const used = await parameter(0x23);
     const limit = await parameter(0x1c);
@@ -173,15 +225,22 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     const adapterTemperature = await info(InfoId.HW_TEMPERATURE, parseTemperature);
     const adapterReset = await info(InfoId.RESET_INFO, parseResetInfo);
     if (stopped) return;
+    const stats = bus.stats;
+    const window = statsWindow(snapshots, Date.now(), stats);
+    snapshots = window.snapshots;
     o.onDiagnostics?.({
       unitFirmware,
       filter,
+      flowPerMode,
+      operatingHours: hours === null ? null : hours * 5,
+      totalFlowM3: total === null ? null : total * 1000,
       adapterFirmware: version?.version ?? null,
       wifiRssi,
       busVoltage,
       adapterTemperature,
       adapterReset,
-      stats: bus.stats,
+      stats,
+      statsLastHour: window.delta,
     });
   };
 

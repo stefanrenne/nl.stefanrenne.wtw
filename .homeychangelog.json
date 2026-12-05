@@ -14,5 +14,9 @@
   "0.3.1": {
     "en": "The device settings show how long the filter has been in use and how much air has passed through it.",
     "nl": "De apparaatinstellingen tonen hoe lang het filter in gebruik is en hoeveel lucht er doorheen is gegaan."
+  },
+  "0.4.0": {
+    "en": "Shows the fan speeds, the preheater and frost protection (with a trigger), a graph of the fan mode, and more diagnostics: flow per fan mode, operating hours, total air volume and reads per hour. The read interval can now be set.",
+    "nl": "Toont de ventilatortoerentallen, de voorverwarmer en de vorstbeveiliging (met trigger), een grafiek van de ventilatiestand en meer diagnose: debiet per stand, bedrijfsuren, totale luchthoeveelheid en uitlezingen per uur. Het uitleesinterval is nu in te stellen."
   }
 }

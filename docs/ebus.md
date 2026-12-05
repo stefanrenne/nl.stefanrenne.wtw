@@ -105,6 +105,21 @@ would abort it). Parsers in `adapterInfo.mts`.
 | 40 50 45 FilterDaysBeforeWarning | FF ×10 | not supported on this unit |
 | 40 90 ErrorHistory | 03 + 17 × 00 | no errors (same as the Renovent 300 notes) |
 
+### Notes from the other configs
+
+- https://github.com/pvyleta/ebusd-brink-hru has a config per firmware range, made from the Brink
+  Service Tool. For this unit (`S1.04.02`) the file is `Excellent400.10401.10403.csv`. It has no
+  `40 50 45` (FilterDaysBeforeWarning) and no humidity values, which matches the FF and empty
+  answers above.
+- Operating time `40 50 24` is ×5 hours and total flow `40 50 25` ×1000 m³ in both configs.
+  Live: 24459 × 5 = 122 295 h (~14 years) and 12.8 million m³, which comes to ~105 m³/h on
+  average. Plausible together, not verified against the unit's age.
+- `40 91` (ResetNotifications): dstrigl has `0x0001` = errors and `0x0100` = filter, pvyleta the
+  other way round. Find out which is right before ever sending it.
+- DipswitchValue 29 (`0b11101`) is in neither table. Its low three bits are 5 (Excellent 400
+  Basic); the upper bits may be other dip switches. A guess, not confirmed.
+- No table of `40 90` error codes in either repo.
+
 `40 50` answers are 10 bytes: value, min, max, step, default (u16 BE each).
 
 ## Observations on the live bus (2026-12-05)
