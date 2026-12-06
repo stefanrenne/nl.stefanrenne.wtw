@@ -48,7 +48,7 @@ Choose a fan mode on the device, or use the flow actions:
 - **Set the fan mode to …** (1, 2, 3).
 - **Boost to … for … minutes**, after which the wall switch decides again (trigger **The boost
   ended**).
-- **Back to the wall switch**, also available as "Wall switch" in the fan mode list.
+- **Back to the wall switch**, also as a button on the device.
 
 The unit only keeps a fan mode set over eBUS for about a minute, so the app sends it again every
 30 seconds for as long as it should stay. **The wall switch always wins**: moving it ends a mode

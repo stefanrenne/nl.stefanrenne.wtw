@@ -32,8 +32,8 @@ export const CAPABILITIES: Record<keyof RenoventState, string> = {
 export const FAN_MODE_LEVEL = 'fan_mode_level';
 /** Who decides the fan mode: `switch`, `homey` or `boost`. */
 export const FAN_MODE_CONTROL = 'fan_mode_control';
-/** Picker value that hands the fan mode back to the wall switch. */
-export const FOLLOW_SWITCH = 'switch';
+/** Button that hands the fan mode back to the wall switch. */
+export const FOLLOW_SWITCH = 'follow_switch';
 
 /** Absent (0) is left out on purpose (maintainer's choice); only modes 1–3 can be chosen. */
 const isSettable = (mode: number): mode is SettableFanMode => [1, 2, 3].includes(mode);
@@ -81,15 +81,13 @@ export default class RenoventDevice extends Homey.Device {
 
   async onInit() {
     // Devices paired with an older version lack the newer capabilities.
-    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL]) {
+    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH]) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
     // A mode set from Homey is not restored after a restart: the wall switch decides again.
     await this.setCapabilityValue(FAN_MODE_CONTROL, 'switch');
-    this.registerCapabilityListener('fan_mode', async (value: string) => {
-      if (value === FOLLOW_SWITCH) await this.followSwitch();
-      else await this.setFanMode(Number(value));
-    });
+    this.registerCapabilityListener('fan_mode', async (value: string) => this.setFanMode(Number(value)));
+    this.registerCapabilityListener(FOLLOW_SWITCH, async () => this.followSwitch());
     await this.start(this.getSettings());
   }
 

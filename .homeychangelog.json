@@ -22,5 +22,9 @@
   "0.5.0": {
     "en": "Set the fan mode from Homey, with a boost for a number of minutes and a way back to the wall switch. Moving the wall switch ends a mode set from Homey.",
     "nl": "Zet de ventilatiestand vanuit Homey, met een boost voor een aantal minuten en een weg terug naar de wandschakelaar. Als je de wandschakelaar verzet, eindigt een stand vanuit Homey."
+  },
+  "0.5.1": {
+    "en": "\"Back to the wall switch\" is now a button on the device; the fan mode list has modes 1, 2 and 3.",
+    "nl": "\"Terug naar wandschakelaar\" is nu een knop op het apparaat; de lijst met standen bevat stand 1, 2 en 3."
   }
 }

@@ -191,7 +191,8 @@ When finishing a feature, check both before committing.
   `fan_mode_changed`, `filter_dirty`, `unit_error` and `frost_protection_started`; keeps the
   hidden `fan_mode_level` (a number, for Insights) in step with `fan_mode`; poll health and Wi-Fi → warnings;
   diagnostics → label settings; host/port/poll_interval change → restart; adds missing capabilities on
-  init. The `fan_mode` picker and the actions call `setFanMode` / `boost` / `followSwitch`;
+  init. The `fan_mode` picker, the `follow_switch` button and the actions call `setFanMode` /
+  `boost` / `followSwitch`;
   `fan_mode_control` shows who's in control. `driver.mts` registers the condition and action cards. `probe` and `startMonitor` are injectable fields for tests.
 - **`app.mts`**: the Homey app; only logs.
 

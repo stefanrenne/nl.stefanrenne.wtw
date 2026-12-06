@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import RenoventDevice, {
-  CAPABILITIES, FAN_MODE_CONTROL, FAN_MODE_LEVEL, diagnosticsSettings,
+  CAPABILITIES, FAN_MODE_CONTROL, FAN_MODE_LEVEL, FOLLOW_SWITCH, diagnosticsSettings,
 } from '../drivers/renovent-excellent/device.mts';
 import type { ConnectionStatus } from '../lib/ebus/index.mts';
 import type { Diagnostics, MonitorOptions } from '../lib/renoventMonitor.mts';
@@ -15,7 +15,7 @@ type FakeDevice = RenoventDevice & {
   capabilityWrites: [string, unknown][],
 };
 
-const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL];
+const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH];
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
@@ -260,12 +260,12 @@ describe('Renovent device: setting the fan mode', () => {
     expect(t.device.getCapabilityValue('fan_mode_control')).toBe('switch');
   });
 
-  it('sets, boosts and hands back through the picker and the methods', async () => {
+  it('sets through the picker, hands back with the button, and boosts', async () => {
     const t = await withControls();
-    const picker = (t.device as unknown as { capabilityListeners: Map<string, (v: unknown) => Promise<unknown>> })
-      .capabilityListeners.get('fan_mode')!;
-    await picker('3');
-    await picker('switch');
+    const listeners = (t.device as unknown as { capabilityListeners: Map<string, (v: unknown) => Promise<unknown>> })
+      .capabilityListeners;
+    await listeners.get('fan_mode')!('3');
+    await listeners.get('follow_switch')!(true);
     await t.device.boost(2, 30);
     expect(t.calls).toEqual(['set 3', 'follow', 'boost 2 1800000']);
   });

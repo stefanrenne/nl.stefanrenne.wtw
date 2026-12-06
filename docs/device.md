@@ -71,7 +71,7 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
 |---|---|---|
 | `setFanMode(mode)` | picker `fan_mode` (1–3), action `set_fan_mode` (1–3) | the switch moves, another choice, `followSwitch` |
 | `boost(mode, ms)` | action `boost` (mode 1–3, minutes) | the time is up (trigger `boost_ended`), the switch moves, another choice |
-| `followSwitch()` | picker value `switch`, action `follow_switch` | (ends a hold; writes the switch position right away so the unit doesn't wait up to a minute) |
+| `followSwitch()` | button `follow_switch`, action `follow_switch` | (ends a hold; writes the switch position right away so the unit doesn't wait up to a minute) |
 
 - **The wall switch wins**: a switch position different from the one when the hold started ends
   the hold (reason `switch`); the unit follows the switch within a minute.
@@ -89,7 +89,7 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
 
 | Id | Type | Source |
 |---|---|---|
-| `fan_mode` | enum `1`–`3`, setable (picker, plus `switch` = back to the wall switch). No absent (0) and no auto (4), maintainer's choice: absent is never used, and the unit has no sensor for auto. A reported 0 or 4 is logged as unexpected and the value stays | `40 22 01` |
+| `fan_mode` | enum `1`–`3`, setable (picker). No absent (0) and no auto (4), maintainer's choice: absent is never used, and the unit has no sensor for auto. A reported 0 or 4 is logged as unexpected and the value stays | `40 22 01` |
 | `supply_flow` | number, m³/h, insights | `40 A0` bytes 0–1 |
 | `exhaust_flow` | number, m³/h, insights | `40 A0` bytes 2–3 |
 | `measure_temperature.inside` | °C | `40 22 07` / 10 |
@@ -101,6 +101,7 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
 | `preheater` | boolean, insights | `40 22 0F` = 2 (on) |
 | `frost_protection` | boolean, insights | `40 22 16` not 0, 1 or 17 (initializing / no frost) |
 | `fan_mode_control` | enum `switch` / `homey` / `boost` | the monitor's hold state |
+| `follow_switch` | button (`uiComponent: button`, not getable) | calls `followSwitch()` |
 | `fan_mode_level` | number 0–4, **hidden** (`uiComponent: null`), insights | copy of `fan_mode`: enum capabilities get no Insights graph |
 
 Custom capability icons are in `assets/capabilities/` (filled shapes only).
