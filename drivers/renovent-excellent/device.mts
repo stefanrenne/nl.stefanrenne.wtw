@@ -35,7 +35,8 @@ export const FAN_MODE_CONTROL = 'fan_mode_control';
 /** Picker value that hands the fan mode back to the wall switch. */
 export const FOLLOW_SWITCH = 'switch';
 
-const isSettable = (mode: number): mode is SettableFanMode => [0, 1, 2, 3].includes(mode);
+/** Absent (0) is left out on purpose (maintainer's choice); only modes 1–3 can be chosen. */
+const isSettable = (mode: number): mode is SettableFanMode => [1, 2, 3].includes(mode);
 
 /** Below this the device shows a weak Wi-Fi warning. */
 export const WEAK_WIFI_DBM = -80;

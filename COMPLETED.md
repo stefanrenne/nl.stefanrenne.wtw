@@ -57,7 +57,7 @@ Finished items from `TODO.md`, with the context worth keeping.
   live with the maintainer at the unit: a mode lasts ~60 s, so the monitor holds it by writing
   every 30 s; moving the wall switch ends the hold (maintainer's choice); boost with a time;
   "back to the wall switch" (picker value and action). `fan_mode_control` shows who's in control.
-  - The fan mode "auto" was removed on request: it can't be set and needs a sensor this unit
-    doesn't have.
+  - The fan modes "auto" and "absent" were removed on request: auto can't be set and needs a
+    sensor this unit doesn't have; absent is never used (the household leaves it in mode 1).
   - Debugged a hold that seemed to end too early: the live log (`homey app run --remote`) showed
     reason `requested`, i.e. "Wall switch" chosen in the picker, not a bug.

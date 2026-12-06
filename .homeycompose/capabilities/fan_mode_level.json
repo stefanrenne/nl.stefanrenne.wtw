@@ -5,7 +5,7 @@
     "nl": "Ventilatiestand (grafiek)"
   },
   "decimals": 0,
-  "min": 0,
+  "min": 1,
   "max": 3,
   "getable": true,
   "setable": false,

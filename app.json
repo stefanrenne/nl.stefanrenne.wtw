@@ -51,8 +51,8 @@
             "name": "mode",
             "type": "number",
             "title": {
-              "en": "Mode (0 = absent, 1–3)",
-              "nl": "Stand (0 = afwezig, 1–3)"
+              "en": "Mode (1–3)",
+              "nl": "Stand (1–3)"
             },
             "example": 2
           },
@@ -187,13 +187,6 @@
             },
             "values": [
               {
-                "id": "0",
-                "title": {
-                  "en": "Absent",
-                  "nl": "Afwezig"
-                }
-              },
-              {
                 "id": "1",
                 "title": {
                   "en": "Mode 1",
@@ -276,13 +269,6 @@
               "nl": "Stand"
             },
             "values": [
-              {
-                "id": "0",
-                "title": {
-                  "en": "Absent",
-                  "nl": "Afwezig"
-                }
-              },
               {
                 "id": "1",
                 "title": {
@@ -747,13 +733,6 @@
       },
       "values": [
         {
-          "id": "0",
-          "title": {
-            "en": "Absent",
-            "nl": "Afwezig"
-          }
-        },
-        {
           "id": "1",
           "title": {
             "en": "Mode 1",
@@ -830,7 +809,7 @@
         "nl": "Ventilatiestand (grafiek)"
       },
       "decimals": 0,
-      "min": 0,
+      "min": 1,
       "max": 3,
       "getable": true,
       "setable": false,

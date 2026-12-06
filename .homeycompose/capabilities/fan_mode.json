@@ -6,13 +6,6 @@
   },
   "values": [
     {
-      "id": "0",
-      "title": {
-        "en": "Absent",
-        "nl": "Afwezig"
-      }
-    },
-    {
       "id": "1",
       "title": {
         "en": "Mode 1",

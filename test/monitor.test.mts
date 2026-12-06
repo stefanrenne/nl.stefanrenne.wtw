@@ -78,6 +78,7 @@ describe('STATUS_READS', () => {
     expect(apply(0x18, [0x00, 0x01])).toEqual({ filterDirty: true });
     expect(apply(0x01, [0x00, 0x09])).toBeNull();
     expect(apply(0x01, [0x00, 0x04])).toBeNull(); // auto is left out
+    expect(apply(0x01, [0x00, 0x00])).toBeNull(); // so is absent
     expect(apply(0x01, [0x01])).toBeNull();
   });
 });

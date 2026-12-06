@@ -17,7 +17,7 @@ in the device settings.
 
 | Value | Unit | Updated |
 |---|---|---|
-| Fan mode | Absent, Mode 1–3 | every minute, and within seconds of a change |
+| Fan mode | Mode 1–3 | every minute, and within seconds of a change |
 | Supply air flow | m³/h | when it changes (the unit sends it every ~5 s) |
 | Exhaust air flow | m³/h | when it changes |
 | Inside temperature | °C | every minute |
@@ -33,7 +33,7 @@ The fan mode also has a hidden number version (0–4) so Insights can draw a gra
 
 Flow cards (triggers):
 
-- **The fan mode changed**, with the tokens *Mode* (0 = absent, 1–3) and *Mode name*.
+- **The fan mode changed**, with the tokens *Mode* (1–3) and *Mode name*.
   Also fires when the mode was changed with the wall switch.
 - **The filter became dirty**.
 - **The unit reports an error**, with the token *Error codes*.
@@ -45,7 +45,7 @@ Flow cards (conditions): **Fan mode is …**, **Bypass is open**, **Filter is di
 
 Choose a fan mode on the device, or use the flow actions:
 
-- **Set the fan mode to …** (absent, 1, 2, 3).
+- **Set the fan mode to …** (1, 2, 3).
 - **Boost to … for … minutes**, after which the wall switch decides again (trigger **The boost
   ended**).
 - **Back to the wall switch**, also available as "Wall switch" in the fan mode list.

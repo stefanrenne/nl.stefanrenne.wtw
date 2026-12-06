@@ -69,7 +69,7 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
 
 | Monitor call | Device entry points | Ends when |
 |---|---|---|
-| `setFanMode(mode)` | picker `fan_mode` (0–3), action `set_fan_mode` | the switch moves, another choice, `followSwitch` |
+| `setFanMode(mode)` | picker `fan_mode` (1–3), action `set_fan_mode` (1–3) | the switch moves, another choice, `followSwitch` |
 | `boost(mode, ms)` | action `boost` (mode 1–3, minutes) | the time is up (trigger `boost_ended`), the switch moves, another choice |
 | `followSwitch()` | picker value `switch`, action `follow_switch` | (ends a hold; writes the switch position right away so the unit doesn't wait up to a minute) |
 
@@ -83,13 +83,13 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
   a minute, so a boost can never get stuck.
 - Errors to the flow: `errors.not_connected`, `errors.mode_not_settable`, `errors.invalid_duration`,
   `errors.write_failed`.
-- The fan mode "auto" (4) is left out: the unit has no sensor to regulate on.
+- The fan modes "absent" (0) and "auto" (4) are left out on purpose (see the capability table).
 
 ## Capabilities
 
 | Id | Type | Source |
 |---|---|---|
-| `fan_mode` | enum `0` absent, `1`–`3`, setable (picker, plus `switch` = back to the wall switch); no auto (maintainer's choice: the unit has no sensor to regulate on); a reported 4 is logged as unexpected | `40 22 01` |
+| `fan_mode` | enum `1`–`3`, setable (picker, plus `switch` = back to the wall switch). No absent (0) and no auto (4), maintainer's choice: absent is never used, and the unit has no sensor for auto. A reported 0 or 4 is logged as unexpected and the value stays | `40 22 01` |
 | `supply_flow` | number, m³/h, insights | `40 A0` bytes 0–1 |
 | `exhaust_flow` | number, m³/h, insights | `40 A0` bytes 2–3 |
 | `measure_temperature.inside` | °C | `40 22 07` / 10 |
@@ -113,7 +113,7 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 | `filter_dirty` (trigger) | `filter_dirty` goes from false to true | none |
 | `frost_protection_started` (trigger) | `frost_protection` goes from false to true | none |
 | `boost_ended` (trigger) | a boost ran its full time (not when the switch or another choice ended it) | none |
-| `set_fan_mode` (action) | mode 0–3 | |
+| `set_fan_mode` (action) | mode 1–3 | |
 | `boost` (action) | mode 1–3, minutes 1–480 | |
 | `follow_switch` (action) | back to the wall switch | |
 | `unit_error` (trigger) | the error list goes from empty to codes, or the codes change; not for errors already there before an app restart | `codes` ("12, 18") |

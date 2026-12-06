@@ -4,7 +4,7 @@
     "connecting": "Connecting to the eBUS adapter…",
     "disconnected": "No connection to the eBUS adapter (__reason__). Retrying…",
     "not_connected": "No connection with the unit.",
-    "mode_not_settable": "This fan mode can't be set; choose absent or mode 1, 2 or 3.",
+    "mode_not_settable": "This fan mode can't be set; choose mode 1, 2 or 3.",
     "invalid_duration": "Enter a duration of at least 1 minute.",
     "write_failed": "The unit did not accept the fan mode."
   },
@@ -21,7 +21,6 @@
     "not_connected": "Connect to the eBUS adapter first."
   },
   "fan_mode": {
-    "0": "Absent",
     "1": "Mode 1",
     "2": "Mode 2",
     "3": "Mode 3"

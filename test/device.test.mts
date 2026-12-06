@@ -107,8 +107,8 @@ describe('Renovent device', () => {
 
   it('fires "fan mode changed" for a change while the app was off', async () => {
     const t = await withStubMonitor({ values: { fan_mode: '2' } });
-    await t.update({ fanMode: 0 });
-    expect(t.homey.triggered).toEqual([['fan_mode_changed', { mode: 0, name: 'fan_mode.0' }]]);
+    await t.update({ fanMode: 3 });
+    expect(t.homey.triggered).toEqual([['fan_mode_changed', { mode: 3, name: 'fan_mode.3' }]]);
   });
 
   it('fires "filter dirty" when the filter goes from clean to dirty', async () => {
@@ -137,8 +137,8 @@ describe('Renovent device', () => {
     const t = await withStubMonitor({ values: { fan_mode: '2' } });
     await t.update({ fanMode: 2 });
     expect(t.device.getCapabilityValue(FAN_MODE_LEVEL)).toBe(2);
-    await t.update({ fanMode: 0 });
-    expect(t.device.getCapabilityValue(FAN_MODE_LEVEL)).toBe(0);
+    await t.update({ fanMode: 1 });
+    expect(t.device.getCapabilityValue(FAN_MODE_LEVEL)).toBe(1);
   });
 
   it('fires "frost protection started" when it becomes active', async () => {
@@ -273,6 +273,7 @@ describe('Renovent device: setting the fan mode', () => {
   it('refuses an unknown mode, a bad duration, and reports a refused write', async () => {
     const t = await withControls();
     await expect(t.device.setFanMode(4)).rejects.toThrow('errors.mode_not_settable');
+    await expect(t.device.setFanMode(0)).rejects.toThrow('errors.mode_not_settable'); // absent is left out
     await expect(t.device.boost(2, 0)).rejects.toThrow('errors.invalid_duration');
     t.fail();
     await expect(t.device.setFanMode(2)).rejects.toThrow('errors.write_failed');

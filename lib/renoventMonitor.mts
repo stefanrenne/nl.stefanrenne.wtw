@@ -30,16 +30,16 @@ import {
 } from './ebus/index.mts';
 
 /**
- * 0 absent, 1–3. The unit can also report 4 (auto: regulating on a sensor), but this unit has no
- * such sensor and the app leaves auto out (maintainer's choice, 2026-12-06); a 4 is reported as an
- * unexpected answer.
+ * Mode 1–3. The unit can also report 0 (absent) and 4 (auto: regulating on a sensor); the app leaves
+ * both out (maintainer's choice, 2026-12-06: the household never uses absent, and the unit has no
+ * sensor for auto). A 0 or 4 is reported as an unexpected answer.
  */
-export type FanMode = 0 | 1 | 2 | 3;
+export type FanMode = 1 | 2 | 3;
 
 export type RenoventState = {
   supplyFlow: number,
   exhaustFlow: number,
-  /** 0 absent, 1, 2, 3 */
+  /** 1, 2, 3 */
   fanMode: FanMode,
   insideTemperature: number,
   outsideTemperature: number,
@@ -65,7 +65,7 @@ const temperature = (d: number[]) => { const v = s16(d); return v === null ? nul
 
 /** The `40 22` ids the monitor polls, and how each answer maps onto the state. Pure. */
 export const STATUS_READS: StatusRead[] = [
-  { id: 0x01, apply: (d) => { const v = u16(d); return v !== null && v <= 3 ? { fanMode: v as FanMode } : null; } },
+  { id: 0x01, apply: (d) => { const v = u16(d); return v !== null && v >= 1 && v <= 3 ? { fanMode: v as FanMode } : null; } },
   { id: 0x07, apply: (d) => { const v = temperature(d); return v === null ? null : { insideTemperature: v }; } },
   { id: 0x08, apply: (d) => { const v = temperature(d); return v === null ? null : { outsideTemperature: v }; } },
   { id: 0x0e, apply: (d) => { const v = u16(d); return v === null ? null : { bypass: BYPASS_STATUS[v] ?? 'error' }; } },

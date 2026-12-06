@@ -4,7 +4,7 @@
     "connecting": "Verbinden met de eBUS-adapter…",
     "disconnected": "Geen verbinding met de eBUS-adapter (__reason__). Opnieuw proberen…",
     "not_connected": "Geen verbinding met de unit.",
-    "mode_not_settable": "Deze stand kan niet worden ingesteld; kies afwezig of stand 1, 2 of 3.",
+    "mode_not_settable": "Deze stand kan niet worden ingesteld; kies stand 1, 2 of 3.",
     "invalid_duration": "Vul een duur in van minstens 1 minuut.",
     "write_failed": "De unit heeft de ventilatiestand niet geaccepteerd."
   },
@@ -21,7 +21,6 @@
     "not_connected": "Maak eerst verbinding met de eBUS-adapter."
   },
   "fan_mode": {
-    "0": "Afwezig",
     "1": "Stand 1",
     "2": "Stand 2",
     "3": "Stand 3"
