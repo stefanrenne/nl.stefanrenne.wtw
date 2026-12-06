@@ -43,7 +43,10 @@ why the code uses **erasable TypeScript only** (no `enum`, parameter properties 
 
 - **Read requests are approved** (2026-12-05): `40 22 <id>`, `40 50 <id>` and `40 90` as master
   0x31. `bin/ebus-read.mts` refuses any other PB/SB; keep it that way. Adapter-only commands
-  (`INIT`, `INFO`) put nothing on the bus and are fine. The listener
+  (`INIT`, `INFO`) put nothing on the bus and are fine.
+- **The fan-mode write `40 A1` is approved** (2026-12-06) for modes 0–3, and only that write.
+  `bin/ebus-set-mode.mts` can send nothing else. `40 91` (reset notifications) and every `40 80`
+  installer parameter still need their own approval. The listener
   (`bin/ebus-listen.mts`) never writes, not even to the adapter.
 - **Never send installer-parameter writes** (PB/SB `40 80`: flows, bypass settings, addresses,
   Modbus, …) or a factory reset (`40 FF`) without the maintainer's **explicit approval** for that

@@ -28,3 +28,14 @@ describe('Renovent messages', () => {
     expect(decode(block([0x77, 0xfe, 0x07, 0x00, 0x00]))).toBeNull();
   });
 });
+
+describe('fanModeWrite (40 A1)', () => {
+  it('encodes the modes as 32-bit big-endian per the ebusd configs', async () => {
+    const { fanModeWrite } = await import('../lib/ebus/index.mts');
+    expect(fanModeWrite(0)).toEqual({ primary: 0x40, secondary: 0xa1, data: [0, 0, 0, 0] });
+    expect(fanModeWrite(1).data).toEqual([0, 1, 0, 1]);
+    expect(fanModeWrite(2).data).toEqual([0, 2, 0, 2]);
+    expect(fanModeWrite(3).data).toEqual([0, 3, 0, 3]);
+    expect(() => fanModeWrite(4 as 0)).toThrow(/can't be set/);
+  });
+});

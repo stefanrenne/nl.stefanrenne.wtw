@@ -111,3 +111,16 @@ export const flowsFromTelegram = (t: Telegram): Flows | null => {
  */
 export const parseErrorHistory = (d: readonly number[]): number[] | null =>
   d.length >= 2 ? d.slice(1).filter((b) => b !== 0) : null;
+
+/** Fan modes that can be set with `40 A1` (4 = auto can only be read). */
+export type SettableFanMode = 0 | 1 | 2 | 3;
+
+/**
+ * `40 A1` (FanMode, write, ULR = 32-bit big-endian): `0x00000000` absent, `0x000N000N` mode N.
+ * Per the pvyleta config the unit treats it as temporary and returns after a few minutes.
+ * Writing needs the maintainer's approval (CLAUDE.md "Safety").
+ */
+export const fanModeWrite = (mode: SettableFanMode): { primary: number, secondary: number, data: number[] } => {
+  if (![0, 1, 2, 3].includes(mode)) throw new Error(`fan mode ${mode} can't be set`);
+  return { primary: 0x40, secondary: 0xa1, data: mode === 0 ? [0, 0, 0, 0] : [0, mode, 0, mode] };
+};

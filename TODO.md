@@ -15,13 +15,12 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 ## Next up
 
-- [ ] **[write] Set the fan mode** (`40 A1`, `0x0000` absent, `0x000N000N` mode N). Make
-  `fan_mode` setable (`uiComponent: picker`) and add the action card "Set fan mode". First a single
-  live test from `bin/` with the maintainer watching the unit.
-  - Find out how it interacts with the wired switch (RJ12 on X2): does the eBUS mode override the
-    switch until the switch moves, or until the next `40 A1`? Read `40 22 06` (SwitchPosition)
-    alongside `40 22 01` to tell them apart, and document the result in docs/ebus.md.
-  - Verify by reading `40 22 01` right after the write instead of trusting the ACK.
+- [ ] **[write, approved for modes 0–3] Set the fan mode from Homey** (`40 A1`). Tested live
+  (docs/ebus.md): a mode lasts ~60 s, resending every 30 s holds it, and the wired switch only
+  wins once the resending stops. Proposed design (waiting for the maintainer's choice): `fan_mode`
+  setable; the app holds a mode by resending every 30 s; moving the wired switch (`40 22 06`
+  changes) releases it; an option and action "Back to the wall switch"; no hold after an app
+  restart.
 - [ ] **[write] Temporary boost**: action "Boost to mode N for X minutes", then back to the mode
   from before. Keep the end time in the device store so a restart doesn't leave it boosting
   forever. If the mode is changed by hand during the boost, cancel the boost. Trigger "Boost

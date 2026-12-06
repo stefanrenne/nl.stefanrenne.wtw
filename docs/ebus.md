@@ -83,6 +83,24 @@ would abort it). Parsers in `adapterInfo.mts`.
 | 06 reset info | 01 00 | power-on, 0 restarts |
 | 07 Wi-Fi | CF | −49 dBm (**one byte**, the spec says two) |
 
+## Setting the fan mode: `40 A1` (tested live 2026-12-06)
+
+Approved by the maintainer on 2026-12-06 (modes 0–3 only), tested with `bin/ebus-set-mode.mts`
+with the maintainer at the unit.
+
+- Data: 32-bit big-endian, `00 0N 00 0N` for mode N, `00 00 00 00` for absent
+  (`fanModeWrite()`). The slave answers with ACK and 2 data bytes `20 00` (meaning unknown).
+- The new mode is active within ~1–3 s (`40 22 01` and the `40 A0` flows follow).
+- **It lasts ~60 s.** Then the unit returns to the wired switch position (measured: 62 s after
+  the last write, twice).
+- Resending every 30 s holds the mode reliably (5 writes, 48 requests in total, no failures).
+- While the mode is being resent, **moving the wired switch has no effect** (`40 22 06` shows the
+  new position, `40 22 01` stays). ~60 s after the last write the unit takes the **current**
+  switch position, not the mode from before.
+
+So the app must keep resending to hold a mode, and stopping is always safe: the unit falls back
+to the switch on its own.
+
 ## Live readings (2026-12-05)
 
 | Request | Answer | Meaning |
