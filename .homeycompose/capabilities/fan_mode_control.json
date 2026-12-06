@@ -1,0 +1,35 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Controlled by",
+    "nl": "Bediening"
+  },
+  "values": [
+    {
+      "id": "switch",
+      "title": {
+        "en": "Wall switch",
+        "nl": "Wandschakelaar"
+      }
+    },
+    {
+      "id": "homey",
+      "title": {
+        "en": "Homey",
+        "nl": "Homey"
+      }
+    },
+    {
+      "id": "boost",
+      "title": {
+        "en": "Boost",
+        "nl": "Boost"
+      }
+    }
+  ],
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": false,
+  "icon": "/assets/capabilities/fan_mode.svg"
+}

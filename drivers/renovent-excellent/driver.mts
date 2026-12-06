@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import Homey from 'homey';
+import type RenoventDevice from './device.mts';
 import { probe } from '../../lib/ebus/index.mts';
 
 export type PairSession = Parameters<Homey.Driver['onPair']>[0];
@@ -27,6 +28,12 @@ export default class RenoventDriver extends Homey.Driver {
     condition('fan_mode_is', (device, args) => device.getCapabilityValue('fan_mode') === args.mode);
     condition('bypass_is_open', (device) => device.getCapabilityValue('bypass_status') === 'open');
     condition('filter_is_dirty', (device) => device.getCapabilityValue('filter_dirty') === true);
+    type ActionArgs = { device: RenoventDevice, mode?: string, minutes?: number };
+    const action = (id: string, run: (args: ActionArgs) => Promise<void>) =>
+      this.homey.flow.getActionCard(id).registerRunListener(async (args: ActionArgs) => { await run(args); return true; });
+    action('set_fan_mode', ({ device, mode }) => device.setFanMode(Number(mode)));
+    action('boost', ({ device, mode, minutes }) => device.boost(Number(mode), Number(minutes)));
+    action('follow_switch', ({ device }) => device.followSwitch());
     this.log('Renovent Excellent driver initialized');
   }
 

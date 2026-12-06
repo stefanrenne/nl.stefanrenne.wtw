@@ -2,7 +2,11 @@
   "errors": {
     "no_host": "Enter the IP address of the eBUS adapter in the device settings.",
     "connecting": "Connecting to the eBUS adapter…",
-    "disconnected": "No connection to the eBUS adapter (__reason__). Retrying…"
+    "disconnected": "No connection to the eBUS adapter (__reason__). Retrying…",
+    "not_connected": "No connection with the unit.",
+    "mode_not_settable": "This fan mode can't be set; choose absent or mode 1, 2 or 3.",
+    "invalid_duration": "Enter a duration of at least 1 minute.",
+    "write_failed": "The unit did not accept the fan mode."
   },
   "pair": {
     "title": "eBUS adapter",
@@ -20,8 +24,7 @@
     "0": "Absent",
     "1": "Mode 1",
     "2": "Mode 2",
-    "3": "Mode 3",
-    "4": "Auto"
+    "3": "Mode 3"
   },
   "diagnostics": {
     "unknown": "Unknown",

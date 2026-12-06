@@ -52,6 +52,12 @@ class Device {
     this.capabilityWrites.push([id, value])
   }
 
+  capabilityListeners = new Map<string, (value: unknown) => Promise<unknown>>()
+
+  registerCapabilityListener(id: string, listener: (value: unknown) => Promise<unknown>) {
+    this.capabilityListeners.set(id, listener)
+  }
+
   hasCapability(id: string) {
     return this.capabilities.includes(id)
   }

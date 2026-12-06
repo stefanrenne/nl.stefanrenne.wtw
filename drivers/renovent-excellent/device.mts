@@ -1,7 +1,8 @@
 import Homey from 'homey';
-import type { ConnectionStatus } from '../../lib/ebus/index.mts';
+import type { ConnectionStatus, SettableFanMode } from '../../lib/ebus/index.mts';
 import {
-  type Diagnostics, type Monitor, type MonitorOptions, type PollHealth, type RenoventState, startMonitor,
+  type Diagnostics, type FanModeControl, type Monitor, type MonitorOptions, type PollHealth, type ReleaseReason,
+  type RenoventState, startMonitor,
 } from '../../lib/renoventMonitor.mts';
 
 type Settings = { host?: unknown, port?: unknown, poll_interval?: unknown };
@@ -29,6 +30,12 @@ export const CAPABILITIES: Record<keyof RenoventState, string> = {
 
 /** Hidden number copy of the fan mode: enum capabilities get no Insights graph, numbers do. */
 export const FAN_MODE_LEVEL = 'fan_mode_level';
+/** Who decides the fan mode: `switch`, `homey` or `boost`. */
+export const FAN_MODE_CONTROL = 'fan_mode_control';
+/** Picker value that hands the fan mode back to the wall switch. */
+export const FOLLOW_SWITCH = 'switch';
+
+const isSettable = (mode: number): mode is SettableFanMode => [0, 1, 2, 3].includes(mode);
 
 /** Below this the device shows a weak Wi-Fi warning. */
 export const WEAK_WIFI_DBM = -80;
@@ -73,9 +80,15 @@ export default class RenoventDevice extends Homey.Device {
 
   async onInit() {
     // Devices paired with an older version lack the newer capabilities.
-    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL]) {
+    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL]) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
+    // A mode set from Homey is not restored after a restart: the wall switch decides again.
+    await this.setCapabilityValue(FAN_MODE_CONTROL, 'switch');
+    this.registerCapabilityListener('fan_mode', async (value: string) => {
+      if (value === FOLLOW_SWITCH) await this.followSwitch();
+      else await this.setFanMode(Number(value));
+    });
     await this.start(this.getSettings());
   }
 
@@ -106,6 +119,7 @@ export default class RenoventDevice extends Homey.Device {
       return;
     }
     await this.setUnavailable(this.homey.__('errors.connecting'));
+    if (this.hasCapability(FAN_MODE_CONTROL)) await this.setCapabilityValue(FAN_MODE_CONTROL, 'switch');
     const run = (what: string, p: Promise<unknown>) => { p.catch((e) => this.error(`${what} failed:`, e)); };
     this.monitor = this.startMonitor({
       host,
@@ -116,7 +130,37 @@ export default class RenoventDevice extends Homey.Device {
       onError: (message) => this.log(`Read failed: ${message}`),
       onHealth: (health) => run('Updating warning', this.onHealth(health)),
       onDiagnostics: (diagnostics) => run('Updating diagnostics', this.onDiagnostics(diagnostics)),
+      onControl: (control, released) => run('Updating fan mode control', this.onControl(control, released)),
     });
+  }
+
+  private requireMonitor(): Monitor {
+    if (!this.monitor || !this.getAvailable()) throw new Error(this.homey.__('errors.not_connected'));
+    return this.monitor;
+  }
+
+  /** Flow action and picker: hold `mode` until the wall switch moves or something else is chosen. */
+  async setFanMode(mode: number) {
+    if (!isSettable(mode)) throw new Error(this.homey.__('errors.mode_not_settable'));
+    if (!(await this.requireMonitor().setFanMode(mode))) throw new Error(this.homey.__('errors.write_failed'));
+  }
+
+  /** Flow action: `mode` for `minutes`, then back to the wall switch. */
+  async boost(mode: number, minutes: number) {
+    if (!isSettable(mode)) throw new Error(this.homey.__('errors.mode_not_settable'));
+    if (!(minutes > 0)) throw new Error(this.homey.__('errors.invalid_duration'));
+    if (!(await this.requireMonitor().boost(mode, minutes * 60_000))) throw new Error(this.homey.__('errors.write_failed'));
+  }
+
+  /** Flow action and picker: stop holding; the wall switch decides again. */
+  async followSwitch() {
+    if (!(await this.requireMonitor().followSwitch())) throw new Error(this.homey.__('errors.write_failed'));
+  }
+
+  private async onControl(control: FanModeControl, released?: ReleaseReason) {
+    if (released) this.log(`Fan mode released: ${released}`);
+    await this.setCapabilityValue(FAN_MODE_CONTROL, control.source);
+    if (released === 'boost-ended') this.trigger('boost_ended');
   }
 
   private async onStatus(status: ConnectionStatus) {

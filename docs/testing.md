@@ -36,8 +36,9 @@ the test when and in which fan mode a capture was made. `capture-idle.bin`: 2026
 - `fakeAdapter({ slave })`: a TCP server on 127.0.0.1 that plays the adapter. `send(symbols)` writes
   bus symbols in the enhanced protocol; `dropClients()` simulates a lost link. With `slave` it also
   plays arbitration and a slave: START → STARTED, an echo per SEND, then ACK + the slave's answer
-  (`renoventSlave(values, errorCodes)` answers `40 22` reads, the firmware `40 22 00`, `40 90`, and
-  `40 50` with `LIVE_PARAMETERS`).
+  (`renoventSlave(values, errorCodes)` answers `40 22` reads, the firmware `40 22 00`, `40 90`,
+  `40 50` with `LIVE_PARAMETERS`, and takes `40 A1` writes into `values[0x01]`; a test moves the
+  wall switch by changing `values[0x06]`).
   It answers INIT and, after an INIT, INFO with `LIVE_INFO`. `control.loseNext` makes arbitration
   fail.
   `requests` lists what the slave was asked. Remember to `send([0xaa])` once: the framer only starts

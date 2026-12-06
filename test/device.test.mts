@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import RenoventDevice, { CAPABILITIES, FAN_MODE_LEVEL, diagnosticsSettings } from '../drivers/renovent-excellent/device.mts';
+import RenoventDevice, {
+  CAPABILITIES, FAN_MODE_CONTROL, FAN_MODE_LEVEL, diagnosticsSettings,
+} from '../drivers/renovent-excellent/device.mts';
 import type { ConnectionStatus } from '../lib/ebus/index.mts';
 import type { Diagnostics, MonitorOptions } from '../lib/renoventMonitor.mts';
 import { OBSERVED, fakeAdapter, fakeHomey, renoventSlave, syn, waitFor } from './helpers.mts';
@@ -13,7 +15,7 @@ type FakeDevice = RenoventDevice & {
   capabilityWrites: [string, unknown][],
 };
 
-const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL];
+const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL];
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
@@ -30,7 +32,16 @@ const withStubMonitor = async (options: { values?: Record<string, unknown> } = {
   const { device, homey } = createDevice({ host: '192.168.40.248', port: 9999 }, options);
   let monitor: MonitorOptions | null = null;
   let stops = 0;
-  device.startMonitor = (o) => { monitor = o; return { stop: () => { stops++; } }; };
+  device.startMonitor = (o) => {
+    monitor = o;
+    return {
+      stop: () => { stops++; },
+      setFanMode: async () => true,
+      boost: async () => true,
+      followSwitch: async () => true,
+      control: { source: 'switch' },
+    };
+  };
   await device.onInit();
   const settle = () => new Promise((r) => setTimeout(r, 0));
   return {
@@ -69,6 +80,7 @@ describe('Renovent device', () => {
 
   it('maps every state field onto its capability and writes only changes', async () => {
     const t = await withStubMonitor();
+    t.device.capabilityWrites.length = 0; // fan_mode_control is set on start
     const state = {
       fanMode: 1 as const, supplyFlow: 100, exhaustFlow: 100, insideTemperature: 19.2,
       outsideTemperature: 10.8, bypass: 'closed', filterDirty: false, errors: [],
@@ -218,5 +230,68 @@ describe('Renovent device: errors, warnings and diagnostics', () => {
       stats: { ok: 0, failed: 0, retries: 0 }, statsLastHour: { ok: 0, failed: 0, retries: 0 },
     };
     expect(diagnosticsSettings(none, (k) => k)).toMatchObject({ adapter_wifi: 'diagnostics.unknown', unit_firmware: 'diagnostics.unknown' });
+  });
+});
+
+describe('Renovent device: setting the fan mode', () => {
+  type Control = { source: string, mode?: number, until?: number };
+  const withControls = async () => {
+    const t = await withStubMonitor();
+    const calls: string[] = [];
+    let ok = true;
+    const monitor = t.monitor;
+    // The stub monitor gets the control methods the device calls.
+    const stub = {
+      setFanMode: async (mode: number) => { calls.push(`set ${mode}`); return ok; },
+      boost: async (mode: number, ms: number) => { calls.push(`boost ${mode} ${ms}`); return ok; },
+      followSwitch: async () => { calls.push('follow'); return ok; },
+    };
+    Object.assign((t.device as unknown as { monitor: object }).monitor, stub);
+    await t.status({ state: 'connected' });
+    return {
+      ...t, calls, monitor,
+      fail: () => { ok = false; },
+      control: async (c: Control, released?: string) => { monitor.onControl!(c as never, released as never); await t.settle(); },
+    };
+  };
+
+  it('starts with the wall switch in control', async () => {
+    const t = await withControls();
+    expect(t.device.getCapabilityValue('fan_mode_control')).toBe('switch');
+  });
+
+  it('sets, boosts and hands back through the picker and the methods', async () => {
+    const t = await withControls();
+    const picker = (t.device as unknown as { capabilityListeners: Map<string, (v: unknown) => Promise<unknown>> })
+      .capabilityListeners.get('fan_mode')!;
+    await picker('3');
+    await picker('switch');
+    await t.device.boost(2, 30);
+    expect(t.calls).toEqual(['set 3', 'follow', 'boost 2 1800000']);
+  });
+
+  it('refuses an unknown mode, a bad duration, and reports a refused write', async () => {
+    const t = await withControls();
+    await expect(t.device.setFanMode(4)).rejects.toThrow('errors.mode_not_settable');
+    await expect(t.device.boost(2, 0)).rejects.toThrow('errors.invalid_duration');
+    t.fail();
+    await expect(t.device.setFanMode(2)).rejects.toThrow('errors.write_failed');
+  });
+
+  it('refuses while not connected', async () => {
+    const t = await withControls();
+    await t.status({ state: 'disconnected', reason: 'x', retryInMs: 1000 });
+    await expect(t.device.setFanMode(2)).rejects.toThrow('errors.not_connected');
+  });
+
+  it('shows who controls the mode and fires "boost ended" only when the time ran out', async () => {
+    const t = await withControls();
+    await t.control({ source: 'boost', mode: 3, until: 1 });
+    expect(t.device.getCapabilityValue('fan_mode_control')).toBe('boost');
+    await t.control({ source: 'switch' }, 'switch');
+    await t.control({ source: 'boost', mode: 3, until: 1 });
+    await t.control({ source: 'switch' }, 'boost-ended');
+    expect(t.device.getCapabilityValue('fan_mode_control')).toBe('switch');
+    expect(t.homey.triggered).toEqual([['boost_ended', undefined]]);
   });
 });

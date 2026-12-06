@@ -52,3 +52,12 @@ Finished items from `TODO.md`, with the context worth keeping.
     mahlkonig-sync; `homey app validate --level verified` passes.
   - Research in the pvyleta configs: the matching file for firmware 1.04.02, units of operating
     time and total flow, the `40 91` disagreement, no error-code table (docs/ebus.md).
+
+- **Setting the fan mode** (2026-12-06, 0.5.0). Write `40 A1` approved for modes 0–3 and tested
+  live with the maintainer at the unit: a mode lasts ~60 s, so the monitor holds it by writing
+  every 30 s; moving the wall switch ends the hold (maintainer's choice); boost with a time;
+  "back to the wall switch" (picker value and action). `fan_mode_control` shows who's in control.
+  - The fan mode "auto" was removed on request: it can't be set and needs a sensor this unit
+    doesn't have.
+  - Debugged a hold that seemed to end too early: the live log (`homey app run --remote`) showed
+    reason `requested`, i.e. "Wall switch" chosen in the picker, not a bug.

@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.stefanrenne.wtw",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "platforms": [
@@ -51,8 +51,8 @@
             "name": "mode",
             "type": "number",
             "title": {
-              "en": "Mode (0 = absent, 4 = auto)",
-              "nl": "Stand (0 = afwezig, 4 = auto)"
+              "en": "Mode (0 = absent, 1–3)",
+              "nl": "Stand (0 = afwezig, 1–3)"
             },
             "example": 2
           },
@@ -141,6 +141,24 @@
             "filter": "driver_id=renovent-excellent"
           }
         ]
+      },
+      {
+        "id": "boost_ended",
+        "title": {
+          "en": "The boost ended",
+          "nl": "De boost is afgelopen"
+        },
+        "hint": {
+          "en": "Fires when a boost from Homey ran its full time. Not when it was ended by the wall switch or another mode.",
+          "nl": "Gaat af wanneer een boost vanuit Homey zijn volledige tijd heeft gelopen. Niet als die eerder eindigde door de wandschakelaar of een andere stand."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
       }
     ],
     "conditions": [
@@ -195,13 +213,6 @@
                   "en": "Mode 3",
                   "nl": "Stand 3"
                 }
-              },
-              {
-                "id": "4",
-                "title": {
-                  "en": "Auto",
-                  "nl": "Auto"
-                }
               }
             ]
           }
@@ -235,6 +246,154 @@
           }
         ]
       }
+    ],
+    "actions": [
+      {
+        "id": "set_fan_mode",
+        "title": {
+          "en": "Set the fan mode",
+          "nl": "Zet de ventilatiestand"
+        },
+        "titleFormatted": {
+          "en": "Set the fan mode to [[mode]]",
+          "nl": "Zet de ventilatiestand op [[mode]]"
+        },
+        "hint": {
+          "en": "Homey keeps this mode until the wall switch is moved, another mode is chosen, or \"Back to the wall switch\" runs.",
+          "nl": "Homey houdt deze stand vast tot de wandschakelaar wordt verzet, een andere stand wordt gekozen, of \"Terug naar de wandschakelaar\" wordt uitgevoerd."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "0",
+                "title": {
+                  "en": "Absent",
+                  "nl": "Afwezig"
+                }
+              },
+              {
+                "id": "1",
+                "title": {
+                  "en": "Mode 1",
+                  "nl": "Stand 1"
+                }
+              },
+              {
+                "id": "2",
+                "title": {
+                  "en": "Mode 2",
+                  "nl": "Stand 2"
+                }
+              },
+              {
+                "id": "3",
+                "title": {
+                  "en": "Mode 3",
+                  "nl": "Stand 3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boost",
+        "title": {
+          "en": "Boost",
+          "nl": "Boost"
+        },
+        "titleFormatted": {
+          "en": "Boost to [[mode]] for [[minutes]] minutes",
+          "nl": "Boost naar [[mode]] voor [[minutes]] minuten"
+        },
+        "hint": {
+          "en": "Afterwards the wall switch decides again. Moving the wall switch ends the boost early.",
+          "nl": "Daarna bepaalt de wandschakelaar weer. Als de wandschakelaar wordt verzet, stopt de boost eerder."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "1",
+                "title": {
+                  "en": "Mode 1",
+                  "nl": "Stand 1"
+                }
+              },
+              {
+                "id": "2",
+                "title": {
+                  "en": "Mode 2",
+                  "nl": "Stand 2"
+                }
+              },
+              {
+                "id": "3",
+                "title": {
+                  "en": "Mode 3",
+                  "nl": "Stand 3"
+                }
+              }
+            ]
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten"
+            },
+            "min": 1,
+            "max": 480,
+            "step": 1,
+            "placeholder": {
+              "en": "30",
+              "nl": "30"
+            }
+          }
+        ]
+      },
+      {
+        "id": "follow_switch",
+        "title": {
+          "en": "Back to the wall switch",
+          "nl": "Terug naar de wandschakelaar"
+        },
+        "hint": {
+          "en": "Ends a mode or boost set from Homey; the unit follows the wall switch again.",
+          "nl": "Beëindigt een stand of boost vanuit Homey; de unit volgt weer de wandschakelaar."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=renovent-excellent"
+          }
+        ]
+      }
     ]
   },
   "drivers": [
@@ -246,6 +405,7 @@
       "class": "fan",
       "capabilities": [
         "fan_mode",
+        "fan_mode_control",
         "supply_flow",
         "exhaust_flow",
         "measure_temperature.inside",
@@ -615,10 +775,45 @@
           }
         },
         {
-          "id": "4",
+          "id": "switch",
           "title": {
-            "en": "Auto",
-            "nl": "Auto"
+            "en": "Wall switch",
+            "nl": "Wandschakelaar"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "insights": false,
+      "icon": "/assets/capabilities/fan_mode.svg"
+    },
+    "fan_mode_control": {
+      "type": "enum",
+      "title": {
+        "en": "Controlled by",
+        "nl": "Bediening"
+      },
+      "values": [
+        {
+          "id": "switch",
+          "title": {
+            "en": "Wall switch",
+            "nl": "Wandschakelaar"
+          }
+        },
+        {
+          "id": "homey",
+          "title": {
+            "en": "Homey",
+            "nl": "Homey"
+          }
+        },
+        {
+          "id": "boost",
+          "title": {
+            "en": "Boost",
+            "nl": "Boost"
           }
         }
       ],
@@ -636,7 +831,7 @@
       },
       "decimals": 0,
       "min": 0,
-      "max": 4,
+      "max": 3,
       "getable": true,
       "setable": false,
       "uiComponent": null,

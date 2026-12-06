@@ -68,3 +68,21 @@ describe('flow conditions', () => {
     expect(await run('bypass_is_open')).toBe(false);
   });
 });
+
+describe('flow actions', () => {
+  it('passes set, boost and back-to-switch to the device', async () => {
+    const homey = fakeHomey();
+    const Ctor = RenoventDriver as unknown as new (homey: unknown) => RenoventDriver;
+    await new Ctor(homey).onInit();
+    const calls: string[] = [];
+    const device = {
+      setFanMode: async (m: number) => { calls.push(`set ${m}`); },
+      boost: async (m: number, min: number) => { calls.push(`boost ${m} ${min}`); },
+      followSwitch: async () => { calls.push('follow'); },
+    };
+    await homey.actions.get('set_fan_mode')!({ device, mode: '2' });
+    await homey.actions.get('boost')!({ device, mode: '3', minutes: 15 });
+    await homey.actions.get('follow_switch')!({ device });
+    expect(calls).toEqual(['set 2', 'boost 3 15', 'follow']);
+  });
+});

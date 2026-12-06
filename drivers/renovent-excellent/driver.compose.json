@@ -6,6 +6,7 @@
   "class": "fan",
   "capabilities": [
     "fan_mode",
+    "fan_mode_control",
     "supply_flow",
     "exhaust_flow",
     "measure_temperature.inside",

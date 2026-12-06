@@ -15,16 +15,9 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 ## Next up
 
-- [ ] **[write, approved for modes 0–3] Set the fan mode from Homey** (`40 A1`). Tested live
-  (docs/ebus.md): a mode lasts ~60 s, resending every 30 s holds it, and the wired switch only
-  wins once the resending stops. Proposed design (waiting for the maintainer's choice): `fan_mode`
-  setable; the app holds a mode by resending every 30 s; moving the wired switch (`40 22 06`
-  changes) releases it; an option and action "Back to the wall switch"; no hold after an app
-  restart.
-- [ ] **[write] Temporary boost**: action "Boost to mode N for X minutes", then back to the mode
-  from before. Keep the end time in the device store so a restart doesn't leave it boosting
-  forever. If the mode is changed by hand during the boost, cancel the boost. Trigger "Boost
-  ended".
+- [ ] Watch the fan-mode hold in daily use: does the unit ever drop a held mode between two
+  writes (30 s apart, ~60 s allowed)? If so, write every 20 s.
+- [ ] Dashboard widget with mode buttons (now that the mode can be set).
 
 ## More from the unit
 
@@ -54,7 +47,7 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
   answers empty on this unit (no RH sensor).
 - [ ] **[read] Pressures**: `40 22 14/15` (inlet/exhaust pressure, Pa /10), diagnostics only.
 
-## Automations (Homey flows, after the fan-mode write)
+## Automations (Homey flows)
 
 Document these as example flows in README.md; build app-side logic only where a flow can't do it.
 

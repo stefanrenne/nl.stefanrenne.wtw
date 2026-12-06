@@ -5,15 +5,45 @@
     "nl": "Ventilatiestand"
   },
   "values": [
-    { "id": "0", "title": { "en": "Absent", "nl": "Afwezig" } },
-    { "id": "1", "title": { "en": "Mode 1", "nl": "Stand 1" } },
-    { "id": "2", "title": { "en": "Mode 2", "nl": "Stand 2" } },
-    { "id": "3", "title": { "en": "Mode 3", "nl": "Stand 3" } },
-    { "id": "4", "title": { "en": "Auto", "nl": "Auto" } }
+    {
+      "id": "0",
+      "title": {
+        "en": "Absent",
+        "nl": "Afwezig"
+      }
+    },
+    {
+      "id": "1",
+      "title": {
+        "en": "Mode 1",
+        "nl": "Stand 1"
+      }
+    },
+    {
+      "id": "2",
+      "title": {
+        "en": "Mode 2",
+        "nl": "Stand 2"
+      }
+    },
+    {
+      "id": "3",
+      "title": {
+        "en": "Mode 3",
+        "nl": "Stand 3"
+      }
+    },
+    {
+      "id": "switch",
+      "title": {
+        "en": "Wall switch",
+        "nl": "Wandschakelaar"
+      }
+    }
   ],
   "getable": true,
-  "setable": false,
-  "uiComponent": "sensor",
+  "setable": true,
+  "uiComponent": "picker",
   "insights": false,
   "icon": "/assets/capabilities/fan_mode.svg"
 }

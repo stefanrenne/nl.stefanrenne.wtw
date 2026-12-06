@@ -17,7 +17,9 @@ import {
   BYPASS_STATUS,
   InfoId,
   RENOVENT_SLAVE,
+  type SettableFanMode,
   createBus as defaultCreateBus,
+  fanModeWrite,
   flowsFromTelegram,
   parseBusVoltage,
   parseErrorHistory,
@@ -27,12 +29,17 @@ import {
   parseWifiRssi,
 } from './ebus/index.mts';
 
-export type FanMode = 0 | 1 | 2 | 3 | 4;
+/**
+ * 0 absent, 1–3. The unit can also report 4 (auto: regulating on a sensor), but this unit has no
+ * such sensor and the app leaves auto out (maintainer's choice, 2026-12-06); a 4 is reported as an
+ * unexpected answer.
+ */
+export type FanMode = 0 | 1 | 2 | 3;
 
 export type RenoventState = {
   supplyFlow: number,
   exhaustFlow: number,
-  /** 0 absent/holiday, 1, 2, 3, 4 auto */
+  /** 0 absent, 1, 2, 3 */
   fanMode: FanMode,
   insideTemperature: number,
   outsideTemperature: number,
@@ -58,7 +65,7 @@ const temperature = (d: number[]) => { const v = s16(d); return v === null ? nul
 
 /** The `40 22` ids the monitor polls, and how each answer maps onto the state. Pure. */
 export const STATUS_READS: StatusRead[] = [
-  { id: 0x01, apply: (d) => { const v = u16(d); return v !== null && v <= 4 ? { fanMode: v as FanMode } : null; } },
+  { id: 0x01, apply: (d) => { const v = u16(d); return v !== null && v <= 3 ? { fanMode: v as FanMode } : null; } },
   { id: 0x07, apply: (d) => { const v = temperature(d); return v === null ? null : { insideTemperature: v }; } },
   { id: 0x08, apply: (d) => { const v = temperature(d); return v === null ? null : { outsideTemperature: v }; } },
   { id: 0x0e, apply: (d) => { const v = u16(d); return v === null ? null : { bypass: BYPASS_STATUS[v] ?? 'error' }; } },
@@ -96,6 +103,19 @@ export type Diagnostics = {
   statsLastHour: BusStats,
 };
 
+/**
+ * Who decides the fan mode. `switch`: the wall switch (the unit's own state). `homey`: a mode set
+ * from Homey, held until the switch moves or something else is chosen. `boost`: the same, until
+ * `until` (ms since epoch).
+ */
+export type FanModeControl =
+  | { source: 'switch' }
+  | { source: 'homey', mode: SettableFanMode }
+  | { source: 'boost', mode: SettableFanMode, until: number };
+
+/** Why a hold ended. */
+export type ReleaseReason = 'switch' | 'boost-ended' | 'requested' | 'replaced';
+
 /** Per fast poll: how many of the `STATUS_READS` succeeded. */
 export type PollHealth = { ok: number, failed: number };
 
@@ -108,7 +128,17 @@ export type MonitorOptions = {
   onError?: (message: string) => void,
   onHealth?: (health: PollHealth) => void,
   onDiagnostics?: (diagnostics: Diagnostics) => void,
+  /**
+   * The fan-mode control changed (set, boost, released). `released` says why the previous hold
+   * ended: also given with a new hold that replaces one.
+   */
+  onControl?: (control: FanModeControl, released?: ReleaseReason) => void,
   pollIntervalMs?: number,
+  /**
+   * How often a held fan mode is written again. The unit drops an eBUS fan mode after ~60 s
+   * (measured 2026-12-06), so this must stay well below that. Default 30 s.
+   */
+  resendIntervalMs?: number,
   /** Error history, firmware and adapter info. Default 10 min. */
   slowIntervalMs?: number,
   /** Delay between a flow change and the extra poll. */
@@ -117,7 +147,16 @@ export type MonitorOptions = {
   createBus?: (options: BusOptions) => Bus,
 };
 
-export type Monitor = { stop(): void };
+export type Monitor = {
+  /** Hold `mode`, from now until the wall switch moves or something else is chosen. */
+  setFanMode(mode: SettableFanMode): Promise<boolean>,
+  /** Hold `mode` for `durationMs`, then hand back to the wall switch. */
+  boost(mode: SettableFanMode, durationMs: number): Promise<boolean>,
+  /** Stop holding and go to the wall switch's position right away. */
+  followSwitch(): Promise<boolean>,
+  readonly control: FanModeControl,
+  stop(): void,
+};
 
 export type StatsSnapshot = { at: number, stats: BusStats };
 
@@ -154,6 +193,11 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
   /** INIT (feature bit 0, for INFO) is sent once per connection, before the first poll. */
   let initialized = false;
   let lastSlowAt = -Infinity;
+  const resendIntervalMs = o.resendIntervalMs ?? 30_000;
+  let control: FanModeControl = { source: 'switch' };
+  /** Switch position when the hold started; a different position releases the hold. */
+  let holdSwitch: number | null = null;
+  let holdTimer: NodeJS.Timeout | null = null;
   let unitFirmware: string | null = null;
   let flowPerMode: number[] | null = null;
   /** Bus stats over time, to report the last hour. */
@@ -265,6 +309,78 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     }
   };
 
+  const readSwitch = async (): Promise<number | null> => {
+    const r = await read(0x22, [0x06]);
+    return r.ok && r.data.length >= 2 ? (r.data[0] << 8) | r.data[1] : null;
+  };
+
+  const writeMode = async (mode: SettableFanMode): Promise<boolean> => {
+    const { primary, secondary, data } = fanModeWrite(mode);
+    const r = await bus.request({ target: RENOVENT_SLAVE, primary, secondary, data });
+    if (!r.ok) o.onError?.(`40 a1 (fan mode ${mode}): ${r.error}`);
+    return r.ok;
+  };
+
+  const setControl = (next: FanModeControl, released?: ReleaseReason) => {
+    control = next;
+    o.onControl?.(next, released);
+  };
+
+  const release = (reason: ReleaseReason) => {
+    if (holdTimer) clearTimeout(holdTimer);
+    holdTimer = null;
+    holdSwitch = null;
+    if (control.source !== 'switch') setControl({ source: 'switch' }, reason);
+  };
+
+  /** Delay until the next hold cycle: the resend interval, or the end of a boost if sooner. */
+  const nextCycleIn = (c: Exclude<FanModeControl, { source: 'switch' }>) =>
+    c.source === 'boost' ? Math.min(resendIntervalMs, Math.max(0, c.until - Date.now())) : resendIntervalMs;
+
+  /**
+   * One hold cycle: check the switch, end a finished boost, otherwise write the mode again. It only
+   * goes on while its own hold is current: a new choice during an await replaces it.
+   */
+  const holdCycle = async (mine: Exclude<FanModeControl, { source: 'switch' }>) => {
+    holdTimer = null;
+    const current = () => !stopped && control === mine;
+    if (!current()) return;
+    if (bus.connected) {
+      const position = await readSwitch();
+      if (!current()) return;
+      if (position !== null && holdSwitch === null) holdSwitch = position;
+      if (position !== null && position !== holdSwitch) {
+        // Someone moved the wall switch: it wins (the unit follows it within ~60 s).
+        release('switch');
+        schedule(changeDelayMs);
+        return;
+      }
+      if (mine.source === 'boost' && Date.now() >= mine.until) {
+        release('boost-ended');
+        schedule(changeDelayMs);
+        return;
+      }
+      await writeMode(mine.mode);
+      if (!current()) return;
+    }
+    holdTimer = setTimeout(() => { void holdCycle(mine); }, nextCycleIn(mine));
+  };
+
+  const hold = async (next: Exclude<FanModeControl, { source: 'switch' }>): Promise<boolean> => {
+    if (stopped) return false;
+    const wasHolding = control.source !== 'switch';
+    if (holdTimer) clearTimeout(holdTimer);
+    holdTimer = null;
+    // Keep the baseline of a running hold: the switch hasn't moved since then.
+    if (!wasHolding) holdSwitch = await readSwitch();
+    setControl(next, wasHolding ? 'replaced' : undefined);
+    const ok = await writeMode(next.mode);
+    if (stopped || control !== next) return ok;
+    schedule(changeDelayMs);
+    holdTimer = setTimeout(() => { void holdCycle(next); }, nextCycleIn(next));
+    return ok;
+  };
+
   const bus = (o.createBus ?? defaultCreateBus)({
     host: o.host,
     port: o.port,
@@ -286,9 +402,24 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
   });
 
   return {
+    setFanMode: (mode) => hold({ source: 'homey', mode }),
+    boost: (mode, durationMs) => hold({ source: 'boost', mode, until: Date.now() + durationMs }),
+    async followSwitch() {
+      if (stopped) return false;
+      release('requested');
+      // Go there now instead of waiting up to a minute for the unit to drop the last write.
+      const position = await readSwitch();
+      const ok = position !== null && position >= 0 && position <= 3
+        ? await writeMode(position as SettableFanMode)
+        : true;
+      schedule(changeDelayMs);
+      return ok;
+    },
+    get control() { return control; },
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
+      if (holdTimer) clearTimeout(holdTimer);
       bus.close();
     },
   };

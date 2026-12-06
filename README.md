@@ -2,8 +2,7 @@
 
 Homey Pro app that reads and controls a Brink Renovent Excellent 400 (= Wolf CWL Excellent 400) heat-recovery ventilation unit directly over eBUS, through an eBUS adapter that speaks the ebusd enhanced protocol over TCP (tested with the eBUS Adapter Shield C6). No ebusd, MQTT or Docker needed.
 
-Status: early development, read-only. The app shows the unit's state; setting the fan mode from
-Homey comes next.
+Status: early development. The app shows the unit's state and sets the fan mode.
 
 ## Hardware
 
@@ -18,7 +17,7 @@ in the device settings.
 
 | Value | Unit | Updated |
 |---|---|---|
-| Fan mode | Absent, Mode 1–3, Auto | every minute, and within seconds of a change |
+| Fan mode | Absent, Mode 1–3 | every minute, and within seconds of a change |
 | Supply air flow | m³/h | when it changes (the unit sends it every ~5 s) |
 | Exhaust air flow | m³/h | when it changes |
 | Inside temperature | °C | every minute |
@@ -34,13 +33,30 @@ The fan mode also has a hidden number version (0–4) so Insights can draw a gra
 
 Flow cards (triggers):
 
-- **The fan mode changed**, with the tokens *Mode* (0 = absent … 3, 4 = auto) and *Mode name*.
+- **The fan mode changed**, with the tokens *Mode* (0 = absent, 1–3) and *Mode name*.
   Also fires when the mode was changed with the wall switch.
 - **The filter became dirty**.
 - **The unit reports an error**, with the token *Error codes*.
 - **Frost protection started** (the air flow may drop meanwhile).
 
 Flow cards (conditions): **Fan mode is …**, **Bypass is open**, **Filter is dirty**.
+
+## Setting the fan mode
+
+Choose a fan mode on the device, or use the flow actions:
+
+- **Set the fan mode to …** (absent, 1, 2, 3).
+- **Boost to … for … minutes**, after which the wall switch decides again (trigger **The boost
+  ended**).
+- **Back to the wall switch**, also available as "Wall switch" in the fan mode list.
+
+The unit only keeps a fan mode set over eBUS for about a minute, so the app sends it again every
+30 seconds for as long as it should stay. **The wall switch always wins**: moving it ends a mode
+or boost set from Homey. "Controlled by" on the device shows whether the wall switch, Homey or a
+boost is in charge. After a restart of the app the wall switch decides again, and if the app stops
+the unit returns to the wall switch by itself within a minute.
+
+The app sends nothing else to the unit: no installer settings.
 
 The device settings show diagnostics: the firmware of the unit and the adapter, the filter usage,
 the flow per fan mode, the operating hours and total air volume, the adapter's Wi-Fi signal, the
@@ -49,7 +65,7 @@ the app reads the unit (every 60 s by default). The device shows a warning when 
 Wi-Fi signal is weak, or when the unit stops answering while the air flow still comes in.
 
 The app reads these values by sending read requests on the bus as an extra eBUS master (address
-0x31). It does not change any setting of the unit.
+0x31).
 
 The adapter accepts one connection at a time. While the device exists, other programs (ebusd, the
 listener below) cannot connect.
@@ -73,7 +89,7 @@ See [docs/ebus.md](docs/ebus.md) for the protocol details and the message table.
 ## Disclaimer
 
 This app is not made by, affiliated with or endorsed by Brink Climate Systems or Wolf. Use it at
-your own risk. The app never changes the installer settings of the unit.
+your own risk. The app only sets the fan mode and never changes the installer settings of the unit.
 
 ## Credits
 

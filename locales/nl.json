@@ -2,7 +2,11 @@
   "errors": {
     "no_host": "Vul het IP-adres van de eBUS-adapter in bij de apparaatinstellingen.",
     "connecting": "Verbinden met de eBUS-adapter…",
-    "disconnected": "Geen verbinding met de eBUS-adapter (__reason__). Opnieuw proberen…"
+    "disconnected": "Geen verbinding met de eBUS-adapter (__reason__). Opnieuw proberen…",
+    "not_connected": "Geen verbinding met de unit.",
+    "mode_not_settable": "Deze stand kan niet worden ingesteld; kies afwezig of stand 1, 2 of 3.",
+    "invalid_duration": "Vul een duur in van minstens 1 minuut.",
+    "write_failed": "De unit heeft de ventilatiestand niet geaccepteerd."
   },
   "pair": {
     "title": "eBUS-adapter",
@@ -20,8 +24,7 @@
     "0": "Afwezig",
     "1": "Stand 1",
     "2": "Stand 2",
-    "3": "Stand 3",
-    "4": "Auto"
+    "3": "Stand 3"
   },
   "diagnostics": {
     "unknown": "Onbekend",

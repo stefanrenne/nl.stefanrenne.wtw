@@ -112,7 +112,7 @@ export const flowsFromTelegram = (t: Telegram): Flows | null => {
 export const parseErrorHistory = (d: readonly number[]): number[] | null =>
   d.length >= 2 ? d.slice(1).filter((b) => b !== 0) : null;
 
-/** Fan modes that can be set with `40 A1` (4 = auto can only be read). */
+/** Fan modes that can be set with `40 A1`. */
 export type SettableFanMode = 0 | 1 | 2 | 3;
 
 /**

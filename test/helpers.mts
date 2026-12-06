@@ -24,9 +24,11 @@ export const OBSERVED = {
 export const fakeHomey = () => {
   const triggered: [string, unknown][] = [];
   const conditions = new Map<string, (args: unknown) => Promise<boolean>>();
+  const actions = new Map<string, (args: unknown) => Promise<unknown>>();
   return {
     triggered,
     conditions,
+    actions,
     __: (key: string, tokens?: Record<string, unknown>) => (tokens ? `${key} ${JSON.stringify(tokens)}` : key),
     flow: {
       getDeviceTriggerCard: (id: string) => ({
@@ -34,6 +36,9 @@ export const fakeHomey = () => {
       }),
       getConditionCard: (id: string) => ({
         registerRunListener: (listener: (args: unknown) => Promise<boolean>) => { conditions.set(id, listener); },
+      }),
+      getActionCard: (id: string) => ({
+        registerRunListener: (listener: (args: unknown) => Promise<unknown>) => { actions.set(id, listener); },
       }),
     },
   };
@@ -160,6 +165,11 @@ export const LIVE_PARAMETERS: Record<number, number> = {
 
 export const renoventSlave = (values: Record<number, number>, errors: number[] = []): Slave => (r) => {
   if (r.target !== 0x7c || r.primary !== 0x40) return null;
+  if (r.secondary === 0xa1) {
+    // Fan mode write: the unit takes it over and answers 20 00 (live 2026-12-06).
+    values[0x01] = r.data[1];
+    return [0x20, 0x00];
+  }
   if (r.secondary === 0x90) return [0x03, ...errors, ...Array(17 - errors.length).fill(0)];
   if (r.secondary === 0x50) {
     const v = LIVE_PARAMETERS[r.data[0]];

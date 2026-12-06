@@ -11,9 +11,9 @@ with the ebusd **enhanced protocol**. No ebusd, MQTT or Docker in between. The a
 client at a time. One driver (`renovent-excellent`), no settings page. TypeScript as ES
 modules (`.mts`, imported with **`.mts` extensions**, see below), Node 22, `platforms: ["local"]`.
 
-Status: read-only. The device shows the flows it hears on the bus and reads fan mode,
-temperatures, bypass and filter status with read requests as master 0x31. Setting the fan mode
-(the `40 A1` write) and the action cards are still to come (`TODO.md`).
+Status: the device shows the flows it hears on the bus, reads fan mode, temperatures, bypass,
+filter and more with read requests as master 0x31, and sets the fan mode (`40 A1`, held by
+resending; the wall switch wins). See `TODO.md` for what's left.
 
 ## Commands
 
@@ -180,7 +180,9 @@ When finishing a feature, check both before committing.
   `poll_interval` (60 s) and 1 s after the flows change; every 10 min the error list (`40 90`),
   the unit firmware, flow per mode, operating hours, total flow, filter counters and the adapter
   diagnostics (after `INIT 0x01`), with read statistics over the last hour (`statsWindow`). After `stop()` it reports
-  nothing.
+  nothing. It also holds a fan mode chosen in Homey (`setFanMode`, `boost`, `followSwitch`):
+  `40 A1` every 30 s, released when the switch position (`40 22 06`) changes, a boost ends or
+  something else is chosen; reported through `onControl`.
 - **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
   the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
   host/port as settings.
@@ -189,7 +191,8 @@ When finishing a feature, check both before committing.
   `fan_mode_changed`, `filter_dirty`, `unit_error` and `frost_protection_started`; keeps the
   hidden `fan_mode_level` (a number, for Insights) in step with `fan_mode`; poll health and Wi-Fi → warnings;
   diagnostics → label settings; host/port/poll_interval change → restart; adds missing capabilities on
-  init. `driver.mts` registers the condition cards. `probe` and `startMonitor` are injectable fields for tests.
+  init. The `fan_mode` picker and the actions call `setFanMode` / `boost` / `followSwitch`;
+  `fan_mode_control` shows who's in control. `driver.mts` registers the condition and action cards. `probe` and `startMonitor` are injectable fields for tests.
 - **`app.mts`**: the Homey app; only logs.
 
 ## Translations

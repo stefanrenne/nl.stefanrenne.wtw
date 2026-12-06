@@ -18,5 +18,9 @@
   "0.4.0": {
     "en": "Shows the fan speeds, the preheater and frost protection (with a trigger), a graph of the fan mode, and more diagnostics: flow per fan mode, operating hours, total air volume and reads per hour. The read interval can now be set.",
     "nl": "Toont de ventilatortoerentallen, de voorverwarmer en de vorstbeveiliging (met trigger), een grafiek van de ventilatiestand en meer diagnose: debiet per stand, bedrijfsuren, totale luchthoeveelheid en uitlezingen per uur. Het uitleesinterval is nu in te stellen."
+  },
+  "0.5.0": {
+    "en": "Set the fan mode from Homey, with a boost for a number of minutes and a way back to the wall switch. Moving the wall switch ends a mode set from Homey.",
+    "nl": "Zet de ventilatiestand vanuit Homey, met een boost voor een aantal minuten en een weg terug naar de wandschakelaar. Als je de wandschakelaar verzet, eindigt een stand vanuit Homey."
   }
 }

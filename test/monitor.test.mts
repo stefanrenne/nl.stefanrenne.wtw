@@ -77,6 +77,7 @@ describe('STATUS_READS', () => {
     expect(apply(0x08, [0xff, 0x9c])).toEqual({ outsideTemperature: -10 });
     expect(apply(0x18, [0x00, 0x01])).toEqual({ filterDirty: true });
     expect(apply(0x01, [0x00, 0x09])).toBeNull();
+    expect(apply(0x01, [0x00, 0x04])).toBeNull(); // auto is left out
     expect(apply(0x01, [0x01])).toBeNull();
   });
 });
@@ -199,5 +200,79 @@ describe('statsWindow', () => {
     // The start snapshot is older than an hour now; the one at 10 min is the base.
     expect(later.delta).toEqual({ ok: 60, failed: 1, retries: 7 });
     expect(later.snapshots.map((x) => x.at)).toEqual([10 * 60_000, HOUR + 5 * 60_000]);
+  });
+});
+
+describe('startMonitor: holding a fan mode (40 A1)', () => {
+  const LIVE = { 0x01: 1, 0x06: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0, 0x02: 0x0429, 0x03: 0x05a9, 0x0f: 1, 0x16: 1 };
+
+  const setup = async () => {
+    const values: Record<number, number> = { ...LIVE };
+    const adapter = await fakeAdapter({ slave: renoventSlave(values) });
+    cleanups.push(adapter.close);
+    const controls: [string, string | undefined][] = [];
+    const state: Partial<RenoventState> = {};
+    const monitor = startMonitor({
+      host: adapter.host,
+      port: adapter.port,
+      resendIntervalMs: 40,
+      changeDelayMs: 5,
+      onUpdate: (u) => Object.assign(state, u),
+      onStatus: () => {},
+      onControl: (c, released) => controls.push([c.source, released]),
+    });
+    cleanups.push(() => monitor.stop());
+    await waitFor(() => state.errors !== undefined); // first full poll done
+    const writes = () => adapter.requests.filter((r) => r.secondary === 0xa1).map((r) => r.data.join(','));
+    return { adapter, values, monitor, controls, state, writes };
+  };
+
+  it('writes the mode, keeps writing it, and reads it back', async () => {
+    const t = await setup();
+    expect(await t.monitor.setFanMode(3)).toBe(true);
+    expect(t.monitor.control).toEqual({ source: 'homey', mode: 3 });
+    await waitFor(() => t.writes().length >= 3);
+    expect(t.writes()[0]).toBe('0,3,0,3');
+    await waitFor(() => t.state.fanMode === 3);
+    expect(t.controls).toEqual([['homey', undefined]]);
+  });
+
+  it('lets the wall switch win: a moved switch ends the hold', async () => {
+    const t = await setup();
+    await t.monitor.setFanMode(3);
+    await waitFor(() => t.writes().length >= 2);
+    t.values[0x06] = 2; // someone moves the switch
+    await waitFor(() => t.monitor.control.source === 'switch');
+    expect(t.controls.at(-1)).toEqual(['switch', 'switch']);
+    const count = t.writes().length;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(t.writes()).toHaveLength(count); // no more writes
+  });
+
+  it('ends a boost after its time and says so', async () => {
+    const t = await setup();
+    await t.monitor.boost(3, 100);
+    expect(t.monitor.control).toMatchObject({ source: 'boost', mode: 3 });
+    await waitFor(() => t.monitor.control.source === 'switch', 3_000);
+    expect(t.controls).toEqual([['boost', undefined], ['switch', 'boost-ended']]);
+  });
+
+  it('replaces one hold with another', async () => {
+    const t = await setup();
+    await t.monitor.setFanMode(2);
+    await t.monitor.boost(3, 60_000);
+    expect(t.controls).toEqual([['homey', undefined], ['boost', 'replaced']]);
+    await waitFor(() => t.writes().length >= 3);
+    expect(t.writes().slice(-1)[0]).toBe('0,3,0,3');
+  });
+
+  it('goes back to the wall switch position right away on followSwitch', async () => {
+    const t = await setup();
+    await t.monitor.setFanMode(3);
+    t.values[0x06] = 2;
+    expect(await t.monitor.followSwitch()).toBe(true);
+    expect(t.controls.at(-1)).toEqual(['switch', 'requested']);
+    expect(t.writes().at(-1)).toBe('0,2,0,2');
+    await waitFor(() => t.state.fanMode === 2);
   });
 });

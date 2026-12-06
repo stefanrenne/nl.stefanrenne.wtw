@@ -61,11 +61,35 @@ capabilities a device lacks (devices paired with 0.1.0 had only the two flows).
 The device holds the adapter's only client connection for as long as it exists. To use the CLIs,
 disable the app first.
 
+## Setting the fan mode
+
+The unit drops a fan mode written over eBUS after ~60 s and then follows the wall switch
+(docs/ebus.md). So the monitor **holds** a mode chosen in Homey: it writes `40 A1` right away and
+then every `resendIntervalMs` (30 s). Each cycle first reads the switch position (`40 22 06`).
+
+| Monitor call | Device entry points | Ends when |
+|---|---|---|
+| `setFanMode(mode)` | picker `fan_mode` (0–3), action `set_fan_mode` | the switch moves, another choice, `followSwitch` |
+| `boost(mode, ms)` | action `boost` (mode 1–3, minutes) | the time is up (trigger `boost_ended`), the switch moves, another choice |
+| `followSwitch()` | picker value `switch`, action `follow_switch` | (ends a hold; writes the switch position right away so the unit doesn't wait up to a minute) |
+
+- **The wall switch wins**: a switch position different from the one when the hold started ends
+  the hold (reason `switch`); the unit follows the switch within a minute.
+- `onControl(control, released)` reports the state (`switch` / `homey` / `boost`) and why the
+  previous hold ended (`switch`, `boost-ended`, `requested`, `replaced`). The device shows it in
+  `fan_mode_control` and logs the reason.
+- A hold is not restored after an app restart or a new connection to the device (`start()`):
+  the wall switch decides again. If the app stops, the unit returns to the switch by itself within
+  a minute, so a boost can never get stuck.
+- Errors to the flow: `errors.not_connected`, `errors.mode_not_settable`, `errors.invalid_duration`,
+  `errors.write_failed`.
+- The fan mode "auto" (4) is left out: the unit has no sensor to regulate on.
+
 ## Capabilities
 
 | Id | Type | Source |
 |---|---|---|
-| `fan_mode` | enum `0` absent, `1`–`3`, `4` auto; read-only | `40 22 01` |
+| `fan_mode` | enum `0` absent, `1`–`3`, setable (picker, plus `switch` = back to the wall switch); no auto (maintainer's choice: the unit has no sensor to regulate on); a reported 4 is logged as unexpected | `40 22 01` |
 | `supply_flow` | number, m³/h, insights | `40 A0` bytes 0–1 |
 | `exhaust_flow` | number, m³/h, insights | `40 A0` bytes 2–3 |
 | `measure_temperature.inside` | °C | `40 22 07` / 10 |
@@ -76,6 +100,7 @@ disable the app first.
 | `fan_speed_supply` / `fan_speed_exhaust` | number, rpm, insights | `40 22 02` / `03` |
 | `preheater` | boolean, insights | `40 22 0F` = 2 (on) |
 | `frost_protection` | boolean, insights | `40 22 16` not 0, 1 or 17 (initializing / no frost) |
+| `fan_mode_control` | enum `switch` / `homey` / `boost` | the monitor's hold state |
 | `fan_mode_level` | number 0–4, **hidden** (`uiComponent: null`), insights | copy of `fan_mode`: enum capabilities get no Insights graph |
 
 Custom capability icons are in `assets/capabilities/` (filled shapes only).
@@ -87,6 +112,10 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 | `fan_mode_changed` (trigger) | the fan mode capability changes to another value; not for the first value of a new device, but yes for a change while the app was off | `mode` (0–4), `name` (locale `fan_mode.<n>`) |
 | `filter_dirty` (trigger) | `filter_dirty` goes from false to true | none |
 | `frost_protection_started` (trigger) | `frost_protection` goes from false to true | none |
+| `boost_ended` (trigger) | a boost ran its full time (not when the switch or another choice ended it) | none |
+| `set_fan_mode` (action) | mode 0–3 | |
+| `boost` (action) | mode 1–3, minutes 1–480 | |
+| `follow_switch` (action) | back to the wall switch | |
 | `unit_error` (trigger) | the error list goes from empty to codes, or the codes change; not for errors already there before an app restart | `codes` ("12, 18") |
 | `fan_mode_is` (condition) | `fan_mode` equals the chosen mode (dropdown 0–4) | |
 | `bypass_is_open` (condition) | `bypass_status` is `open` (not opening/closing) | |
@@ -98,5 +127,3 @@ Condition run listeners are registered in `driver.mts` `onInit`.
 
 - The `40 90` format is inferred from an answer without errors; the meaning of the codes is not
   verified yet.
-- The fan mode can't be set yet: that needs the `40 A1` write, which waits for the maintainer's
-  approval. No boost action yet either.
