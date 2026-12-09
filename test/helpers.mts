@@ -23,16 +23,22 @@ export const OBSERVED = {
 /** `homey.__` that returns the key plus its tokens, and a flow manager that records triggers. */
 export const fakeHomey = () => {
   const triggered: [string, unknown][] = [];
+  /** The state passed with each trigger, in the same order as `triggered`. */
+  const triggerStates: unknown[] = [];
+  const triggerListeners = new Map<string, (args: unknown, state: unknown) => Promise<boolean>>();
   const conditions = new Map<string, (args: unknown) => Promise<boolean>>();
   const actions = new Map<string, (args: unknown) => Promise<unknown>>();
   return {
     triggered,
+    triggerStates,
+    triggerListeners,
     conditions,
     actions,
     __: (key: string, tokens?: Record<string, unknown>) => (tokens ? `${key} ${JSON.stringify(tokens)}` : key),
     flow: {
       getDeviceTriggerCard: (id: string) => ({
-        trigger: async (_device: unknown, tokens?: unknown) => { triggered.push([id, tokens]); },
+        trigger: async (_device: unknown, tokens?: unknown, state?: unknown) => { triggered.push([id, tokens]); triggerStates.push(state); },
+        registerRunListener: (listener: (args: unknown, state: unknown) => Promise<boolean>) => { triggerListeners.set(id, listener); },
       }),
       getConditionCard: (id: string) => ({
         registerRunListener: (listener: (args: unknown) => Promise<boolean>) => { conditions.set(id, listener); },

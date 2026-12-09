@@ -1,7 +1,7 @@
 import Homey from 'homey';
 import type { ConnectionStatus, SettableFanMode } from '../../lib/ebus/index.mts';
 import {
-  type Diagnostics, type FanModeControl, type Monitor, type MonitorOptions, type PollHealth, type ReleaseReason,
+  type Diagnostics, type FanModeControl, type FilterUsage, type Monitor, type MonitorOptions, type PollHealth, type ReleaseReason,
   type RenoventState, startMonitor,
 } from '../../lib/renoventMonitor.mts';
 
@@ -11,6 +11,8 @@ type Settings = { host?: unknown, port?: unknown, poll_interval?: unknown };
 const RESTART_KEYS = ['host', 'port', 'poll_interval'];
 export const DEFAULT_POLL_SECONDS = 60;
 type TriggerCard = { trigger(device: unknown, tokens?: object, state?: object): Promise<unknown> };
+/** State passed to `filter_replace_soon`; the driver's run listener compares it with the card's `days`. */
+export type FilterReplaceSoonState = { daysLeft: number, previous: number };
 
 /** Capability per state field, in the order they are added to devices paired before they existed. */
 export const CAPABILITIES: Record<keyof RenoventState, string> = {
@@ -34,6 +36,23 @@ export const FAN_MODE_LEVEL = 'fan_mode_level';
 export const FAN_MODE_CONTROL = 'fan_mode_control';
 /** Button that hands the fan mode back to the wall switch. */
 export const FOLLOW_SWITCH = 'follow_switch';
+
+/** Filter percentage used and estimated days left (from the 40 50 counters in the diagnostics). */
+export const FILTER_USED = 'filter_used';
+export const FILTER_DAYS_LEFT = 'filter_days_left';
+
+/**
+ * How far the filter is, from the unit's counters. `usedPercent` is the used flow against the
+ * unit's limit, capped at 100. `daysLeft` is the flow still left divided by the average flow per
+ * day since the filter change: null until there is a full day and some flow to average (right
+ * after a change), and 0 once the limit is reached. Pure.
+ */
+export const filterLifetime = (f: FilterUsage): { usedPercent: number | null, daysLeft: number | null } => {
+  const usedPercent = f.limitM3 > 0 ? Math.min(100, Math.round((100 * f.usedM3) / f.limitM3)) : null;
+  if (f.limitM3 <= 0 || f.days < 1 || f.usedM3 <= 0) return { usedPercent, daysLeft: null };
+  const perDay = f.usedM3 / f.days;
+  return { usedPercent, daysLeft: Math.max(0, Math.round((f.limitM3 - f.usedM3) / perDay)) };
+};
 
 /** Absent (0) is left out on purpose (maintainer's choice); only modes 1–3 can be chosen. */
 const isSettable = (mode: number): mode is SettableFanMode => [1, 2, 3].includes(mode);
@@ -59,7 +78,7 @@ export const diagnosticsSettings = (
         days: d.filter.days,
         used: d.filter.usedM3,
         limit: d.filter.limitM3,
-        percent: d.filter.limitM3 ? Math.round((100 * d.filter.usedM3) / d.filter.limitM3) : 0,
+        percent: filterLifetime(d.filter).usedPercent ?? 0,
       })
       : unknown,
     adapter_wifi: d.wifiRssi === null ? unknown : `${d.wifiRssi} dBm`,
@@ -81,7 +100,7 @@ export default class RenoventDevice extends Homey.Device {
 
   async onInit() {
     // Devices paired with an older version lack the newer capabilities.
-    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH]) {
+    for (const id of [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH, FILTER_USED, FILTER_DAYS_LEFT]) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
     // A mode set from Homey is not restored after a restart: the wall switch decides again.
@@ -179,8 +198,26 @@ export default class RenoventDevice extends Homey.Device {
 
   private async onDiagnostics(d: Diagnostics) {
     await this.setSettings(diagnosticsSettings(d, (key, tokens) => this.homey.__(key, tokens)));
+    if (d.filter) await this.applyFilter(d.filter);
     const weak = d.wifiRssi !== null && d.wifiRssi < WEAK_WIFI_DBM;
     await this.setWarnings({ ...this.warnings, wifi: weak ? this.homey.__('warnings.weak_wifi', { rssi: d.wifiRssi }) : undefined });
+  }
+
+  /**
+   * Filter capabilities, only on change. A read that failed (`filter: null`) keeps the old values.
+   * `filter_replace_soon` gets the new and previous estimate; it fires only when the estimate drops,
+   * not on the first value, so a restart or the first reading after a filter change stays quiet.
+   */
+  private async applyFilter(filter: FilterUsage) {
+    const { usedPercent, daysLeft } = filterLifetime(filter);
+    if (this.getCapabilityValue(FILTER_USED) !== usedPercent) await this.setCapabilityValue(FILTER_USED, usedPercent);
+    const previous = this.getCapabilityValue(FILTER_DAYS_LEFT) as number | null;
+    if (previous === daysLeft) return;
+    await this.setCapabilityValue(FILTER_DAYS_LEFT, daysLeft);
+    if (daysLeft !== null && previous !== null && daysLeft < previous) {
+      const state: FilterReplaceSoonState = { daysLeft, previous };
+      this.trigger('filter_replace_soon', { days_left: daysLeft }, state);
+    }
   }
 
   private async setWarnings(warnings: { reads?: string, wifi?: string }) {
@@ -192,9 +229,9 @@ export default class RenoventDevice extends Homey.Device {
     else await this.unsetWarning();
   }
 
-  private trigger(id: string, tokens?: object) {
+  private trigger(id: string, tokens?: object, state?: object) {
     const card = this.homey.flow.getDeviceTriggerCard(id) as unknown as TriggerCard;
-    card.trigger(this, tokens).catch((e: unknown) => this.error(`Trigger ${id} failed:`, e));
+    card.trigger(this, tokens, state).catch((e: unknown) => this.error(`Trigger ${id} failed:`, e));
   }
 
   private lastErrorCodes: string | null = null;

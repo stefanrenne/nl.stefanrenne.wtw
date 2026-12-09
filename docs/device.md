@@ -96,6 +96,8 @@ then every `resendIntervalMs` (30 s). Each cycle first reads the switch position
 | `measure_temperature.outside` | °C | `40 22 08` / 10 |
 | `bypass_status` | enum: initializing, opening, closing, open, closed, error, calibrating | `40 22 0E` |
 | `filter_dirty` | boolean, insights | `40 22 18` |
+| `filter_used` | number 0–100 %, insights | `filterLifetime()`: used / limit from `40 50 23` / `1C`, capped at 100. Every 10 min with the diagnostics; a failed read keeps the value |
+| `filter_days_left` | number, days, insights; null without an estimate | `filterLifetime()`: (limit − used) ÷ (used ÷ `40 50 22` days), 0 past the limit. Null until there is ≥ 1 day and > 0 m³ (right after a filter change). Coarse at first: `40 50 23` counts per 1000 m³ |
 | `alarm_generic` (title "Error") | boolean | `40 90`: true when the list has codes |
 | `fan_speed_supply` / `fan_speed_exhaust` | number, rpm, insights | `40 22 02` / `03` |
 | `preheater` | boolean, insights | `40 22 0F` = 2 (on) |
@@ -112,6 +114,7 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 |---|---|---|
 | `fan_mode_changed` (trigger) | the fan mode capability changes to another value; not for the first value of a new device, but yes for a change while the app was off | `mode` (0–4), `name` (locale `fan_mode.<n>`) |
 | `filter_dirty` (trigger) | `filter_dirty` goes from false to true | none |
+| `filter_replace_soon` (trigger, arg `days` ≥ 1) | `filter_days_left` drops from above `days` to `days` or below. The device fires on every drop with state `{ daysLeft, previous }`; the run listener in `driver.mts` (`filterReplaceSoonMatches`) picks the crossing. Not on the first value (new device, or the first estimate after a filter change), not when the estimate rises | `days_left` |
 | `frost_protection_started` (trigger) | `frost_protection` goes from false to true | none |
 | `boost_ended` (trigger) | a boost ran its full time (not when the switch or another choice ended it) | none |
 | `set_fan_mode` (action) | mode 1–3 | |
@@ -122,7 +125,7 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 | `bypass_is_open` (condition) | `bypass_status` is `open` (not opening/closing) | |
 | `filter_is_dirty` (condition) | `filter_dirty` is true | |
 
-Condition run listeners are registered in `driver.mts` `onInit`.
+Condition run listeners, and the run listener of `filter_replace_soon`, are registered in `driver.mts` `onInit`.
 
 ## Known issues
 

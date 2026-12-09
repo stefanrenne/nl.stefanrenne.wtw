@@ -24,10 +24,15 @@ in the device settings.
 | Outside temperature | °C | every minute |
 | Bypass | open, closed, opening, closing, … | every minute |
 | Filter dirty | yes/no | every minute |
+| Filter used | % of the unit's filter limit (432 000 m³ here) | every 10 minutes |
+| Filter days left | estimate from the average air flow since the last filter change | every 10 minutes |
 | Error | yes/no, from the unit's error list | every 10 minutes |
 | Supply and exhaust fan speed | rpm | every minute |
 | Preheater | on/off | every minute |
 | Frost protection | active/idle | every minute |
+
+*Filter days left* stays empty for the first day after a filter change, and is rough in the first
+weeks: the unit counts the air volume in steps of 1000 m³.
 
 The fan mode also has a hidden number version (0–4) so Insights can draw a graph of it.
 
@@ -36,6 +41,8 @@ Flow cards (triggers):
 - **The fan mode changed**, with the tokens *Mode* (1–3) and *Mode name*.
   Also fires when the mode was changed with the wall switch.
 - **The filter became dirty**.
+- **The filter needs replacing within … days**, with the token *Days left*. Fires once when the
+  estimate drops to that number or below.
 - **The unit reports an error**, with the token *Error codes*.
 - **Frost protection started** (the air flow may drop meanwhile).
 

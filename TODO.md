@@ -21,12 +21,6 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 ## More from the unit
 
-- [ ] **[read] Filter lifetime.** The filters were replaced on 2026-12-05, which reset `40 50 22`
-  (days) and `40 50 23` (×1000 m³) to 0; `40 50 1C` is the notification limit (432 000 m³ =
-  ~180 days at 100 m³/h). `40 50 45` (warning days) is not supported. Since 0.3.1 the counters
-  show in the "Filter in use" diagnostics label. **Check around 2026-12-08** that both counters
-  run; then add the capabilities "Filter used" (%) and "Filter days left" (estimated from the
-  average flow), and a trigger "Filter needs replacing within N days".
 - [ ] **[write] Reset the filter notification** after a filter change (`40 91`): action card plus
   a maintenance action "Filter replaced". The two ebusd configs disagree on the values (`0x0001` /
   `0x0100` for filter vs. errors; docs/ebus.md), so find out which is right first. It resets the

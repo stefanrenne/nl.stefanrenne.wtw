@@ -61,3 +61,14 @@ Finished items from `TODO.md`, with the context worth keeping.
     sensor this unit doesn't have; absent is never used (the household leaves it in mode 1).
   - Debugged a hold that seemed to end too early: the live log (`homey app run --remote`) showed
     reason `requested`, i.e. "Wall switch" chosen in the picker, not a bug.
+
+- **Filter lifetime** (2026-12-09, 0.6.0). Capabilities `filter_used` (%) and `filter_days_left`,
+  and the trigger "The filter needs replacing within N days", from the `40 50 22/23/1C` counters
+  in the 10-minute diagnostics.
+  - Verified live on 2026-12-08, three days after the filter change of 2026-12-05: `filter_usage`
+    read "3 dagen, 9000 van 432000 m³ (2%)", so both counters run (they read 0 right after the
+    change). That is ~3000 m³/day (~125 m³/h), an estimate of 141 days left.
+  - The estimate averages over the whole filter period, so the first days are coarse (the flow
+    counter steps per 1000 m³). It is null until there is a day and some flow.
+  - The trigger fires on the crossing only (run listener with the previous estimate as state), so
+    a restart or the first estimate after a filter change never fires it.

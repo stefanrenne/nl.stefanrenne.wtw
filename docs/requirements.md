@@ -26,7 +26,8 @@ What the app must do, and the maintainer's decisions.
 - Capabilities: actual supply and exhaust flow, fan mode, outside temperature, inside
   temperature, bypass status, filter notification.
 - Flow actions: set fan mode (0/1/2/3), temporary boost.
-- Flow triggers: fan mode changed, filter dirty.
+- Flow triggers: fan mode changed, filter dirty, filter needs replacing within N days (estimated
+  from the filter counters, 0.6.0).
 - Settings: adapter IP and port.
 
 ## Later

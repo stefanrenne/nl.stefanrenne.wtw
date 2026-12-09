@@ -14,6 +14,8 @@
     "measure_temperature.outside",
     "bypass_status",
     "filter_dirty",
+    "filter_used",
+    "filter_days_left",
     "alarm_generic",
     "fan_speed_supply",
     "fan_speed_exhaust",

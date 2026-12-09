@@ -46,6 +46,48 @@
       }
     },
     {
+      "id": "filter_replace_soon",
+      "title": {
+        "en": "The filter needs replacing within a number of days",
+        "nl": "Het filter moet binnen een aantal dagen vervangen worden"
+      },
+      "titleFormatted": {
+        "en": "The filter needs replacing within [[days]] days",
+        "nl": "Het filter moet binnen [[days]] dagen vervangen worden"
+      },
+      "hint": {
+        "en": "Fires once when the estimated days left drop to this number or below. The estimate uses the average air flow since the last filter change, against the unit's own filter limit.",
+        "nl": "Gaat één keer af wanneer het geschatte aantal resterende dagen tot dit aantal of lager zakt. De schatting gebruikt het gemiddelde debiet sinds de laatste filterwissel, ten opzichte van de filterlimiet van de unit zelf."
+      },
+      "args": [
+        {
+          "name": "days",
+          "type": "number",
+          "min": 1,
+          "step": 1,
+          "placeholder": {
+            "en": "14",
+            "nl": "14"
+          },
+          "title": {
+            "en": "Days",
+            "nl": "Dagen"
+          }
+        }
+      ],
+      "tokens": [
+        {
+          "name": "days_left",
+          "type": "number",
+          "title": {
+            "en": "Days left",
+            "nl": "Dagen over"
+          },
+          "example": 14
+        }
+      ]
+    },
+    {
       "id": "unit_error",
       "title": {
         "en": "The unit reports an error",

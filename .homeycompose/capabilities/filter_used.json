@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Filter used",
+    "nl": "Filter verbruikt"
+  },
+  "units": {
+    "en": "%",
+    "nl": "%"
+  },
+  "decimals": 0,
+  "min": 0,
+  "max": 100,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/filter_dirty.svg"
+}

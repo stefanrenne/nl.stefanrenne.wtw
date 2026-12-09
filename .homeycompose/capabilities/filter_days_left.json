@@ -1,0 +1,18 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Filter days left",
+    "nl": "Filter dagen over"
+  },
+  "units": {
+    "en": "days",
+    "nl": "dagen"
+  },
+  "decimals": 0,
+  "min": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/filter_dirty.svg"
+}

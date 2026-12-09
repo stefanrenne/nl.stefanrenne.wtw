@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import RenoventDevice, {
-  CAPABILITIES, FAN_MODE_CONTROL, FAN_MODE_LEVEL, FOLLOW_SWITCH, diagnosticsSettings,
+  CAPABILITIES, FAN_MODE_CONTROL, FAN_MODE_LEVEL, FILTER_DAYS_LEFT, FILTER_USED, FOLLOW_SWITCH, diagnosticsSettings,
+  filterLifetime,
 } from '../drivers/renovent-excellent/device.mts';
 import type { ConnectionStatus } from '../lib/ebus/index.mts';
 import type { Diagnostics, MonitorOptions } from '../lib/renoventMonitor.mts';
@@ -15,7 +16,7 @@ type FakeDevice = RenoventDevice & {
   capabilityWrites: [string, unknown][],
 };
 
-const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH];
+const ALL = [...Object.values(CAPABILITIES), FAN_MODE_LEVEL, FAN_MODE_CONTROL, FOLLOW_SWITCH, FILTER_USED, FILTER_DAYS_LEFT];
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
@@ -294,5 +295,62 @@ describe('Renovent device: setting the fan mode', () => {
     await t.control({ source: 'switch' }, 'boost-ended');
     expect(t.device.getCapabilityValue('fan_mode_control')).toBe('switch');
     expect(t.homey.triggered).toEqual([['boost_ended', undefined]]);
+  });
+});
+
+describe('filterLifetime', () => {
+  it('estimates from the live counters three days after the filter change (2026-12-08)', () => {
+    // filter_usage read on the unit: "3 dagen, 9000 van 432000 m³ (2%)" → 3000 m³/day, 423 000 m³ left.
+    expect(filterLifetime({ days: 3, usedM3: 9_000, limitM3: 432_000 })).toEqual({ usedPercent: 2, daysLeft: 141 });
+  });
+
+  it('gives no estimate right after a change, before there is a day and some flow to average', () => {
+    expect(filterLifetime({ days: 0, usedM3: 0, limitM3: 432_000 })).toEqual({ usedPercent: 0, daysLeft: null });
+    expect(filterLifetime({ days: 0, usedM3: 1_000, limitM3: 432_000 })).toEqual({ usedPercent: 0, daysLeft: null });
+    expect(filterLifetime({ days: 2, usedM3: 0, limitM3: 432_000 })).toEqual({ usedPercent: 0, daysLeft: null });
+  });
+
+  it('caps at 100% and 0 days past the limit, and knows nothing without a limit', () => {
+    expect(filterLifetime({ days: 200, usedM3: 450_000, limitM3: 432_000 })).toEqual({ usedPercent: 100, daysLeft: 0 });
+    expect(filterLifetime({ days: 3, usedM3: 9_000, limitM3: 0 })).toEqual({ usedPercent: null, daysLeft: null });
+  });
+});
+
+describe('Renovent device: filter lifetime', () => {
+  const at = (days: number, usedM3: number): Diagnostics => ({ ...DIAGNOSTICS, filter: { days, usedM3, limitM3: 432_000 } });
+
+  it('shows the percentage and days left from the diagnostics, writing only changes', async () => {
+    const t = await withStubMonitor();
+    await t.diagnostics(at(3, 9_000));
+    expect(t.device.getCapabilityValue(FILTER_USED)).toBe(2);
+    expect(t.device.getCapabilityValue(FILTER_DAYS_LEFT)).toBe(141);
+    const writes = t.device.capabilityWrites.length;
+    await t.diagnostics(at(3, 9_000));
+    expect(t.device.capabilityWrites.length).toBe(writes);
+  });
+
+  it('keeps the values when the counters could not be read', async () => {
+    const t = await withStubMonitor();
+    await t.diagnostics(at(3, 9_000));
+    await t.diagnostics({ ...DIAGNOSTICS, filter: null });
+    expect(t.device.getCapabilityValue(FILTER_DAYS_LEFT)).toBe(141);
+  });
+
+  it('fires "replace soon" with the old and new estimate when it drops, not on the first value', async () => {
+    const t = await withStubMonitor();
+    await t.diagnostics(at(3, 9_000));
+    expect(t.homey.triggered).toEqual([]);
+    await t.diagnostics(at(170, 420_000)); // 2470.6 m³/day, 12 000 m³ left → 5 days
+    expect(t.homey.triggered).toEqual([['filter_replace_soon', { days_left: 5 }]]);
+    expect(t.homey.triggerStates).toEqual([{ daysLeft: 5, previous: 141 }]);
+  });
+
+  it('stays quiet after a filter change and after a restart', async () => {
+    const t = await withStubMonitor({ values: { [FILTER_DAYS_LEFT]: 5 } });
+    await t.diagnostics(at(0, 0)); // just replaced: no estimate yet
+    expect(t.device.getCapabilityValue(FILTER_DAYS_LEFT)).toBeNull();
+    await t.diagnostics(at(1, 3_000));
+    await t.diagnostics(at(2, 5_000)); // estimate rises (143 → 171): no trigger
+    expect(t.homey.triggered).toEqual([]);
   });
 });

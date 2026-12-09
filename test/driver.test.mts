@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import RenoventDriver, { parseAdapter } from '../drivers/renovent-excellent/driver.mts';
+import RenoventDriver, { filterReplaceSoonMatches, parseAdapter } from '../drivers/renovent-excellent/driver.mts';
 import type { ProbeResult } from '../lib/ebus/index.mts';
 import { fakeHomey } from './helpers.mts';
 
@@ -84,5 +84,20 @@ describe('flow actions', () => {
     await homey.actions.get('boost')!({ device, mode: '3', minutes: 15 });
     await homey.actions.get('follow_switch')!({ device });
     expect(calls).toEqual(['set 2', 'boost 3 15', 'follow']);
+  });
+});
+
+describe('flow trigger "filter needs replacing within N days"', () => {
+  it('matches once, when the estimate crosses N from above', async () => {
+    const homey = fakeHomey();
+    const Ctor = RenoventDriver as unknown as new (homey: unknown) => RenoventDriver;
+    await new Ctor(homey).onInit();
+    const run = (days: number, previous: number, daysLeft: number) =>
+      homey.triggerListeners.get('filter_replace_soon')!({ days }, { previous, daysLeft });
+    expect(await run(14, 15, 14)).toBe(true);
+    expect(await run(14, 20, 9)).toBe(true);
+    expect(await run(14, 14, 13)).toBe(false); // already at or below N before
+    expect(await run(14, 30, 20)).toBe(false); // not there yet
+    expect(filterReplaceSoonMatches(7, { previous: 8, daysLeft: 0 })).toBe(true);
   });
 });

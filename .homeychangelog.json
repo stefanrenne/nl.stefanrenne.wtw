@@ -26,5 +26,9 @@
   "0.5.1": {
     "en": "\"Back to the wall switch\" is now a button on the device; the fan mode list has modes 1, 2 and 3.",
     "nl": "\"Terug naar wandschakelaar\" is nu een knop op het apparaat; de lijst met standen bevat stand 1, 2 en 3."
+  },
+  "0.6.0": {
+    "en": "Shows how much of the filter is used and an estimate of the days left, with a trigger when the filter needs replacing within a number of days.",
+    "nl": "Toont hoeveel van het filter verbruikt is en een schatting van het aantal dagen dat het nog meegaat, met een trigger wanneer het filter binnen een aantal dagen vervangen moet worden."
   }
 }

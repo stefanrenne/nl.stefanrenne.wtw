@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Homey from 'homey';
 import type RenoventDevice from './device.mts';
+import type { FilterReplaceSoonState } from './device.mts';
 import { probe } from '../../lib/ebus/index.mts';
 
 export type PairSession = Parameters<Homey.Driver['onPair']>[0];
@@ -17,6 +18,10 @@ export const parseAdapter = (data: { host?: unknown, port?: unknown }): Adapter 
   return { host, port };
 };
 
+/** Run listener of `filter_replace_soon`: true once, when the estimate goes from above `days` to `days` or below. */
+export const filterReplaceSoonMatches = (days: number, state: FilterReplaceSoonState): boolean =>
+  state.previous > days && state.daysLeft <= days;
+
 export default class RenoventDriver extends Homey.Driver {
   /** Injectable for tests. */
   probe = probe;
@@ -28,6 +33,10 @@ export default class RenoventDriver extends Homey.Driver {
     condition('fan_mode_is', (device, args) => device.getCapabilityValue('fan_mode') === args.mode);
     condition('bypass_is_open', (device) => device.getCapabilityValue('bypass_status') === 'open');
     condition('filter_is_dirty', (device) => device.getCapabilityValue('filter_dirty') === true);
+    // Matches when the estimate crosses the card's number: from above it to it or below.
+    (this.homey.flow.getDeviceTriggerCard('filter_replace_soon') as unknown as {
+      registerRunListener(listener: (args: { days: number }, state: FilterReplaceSoonState) => Promise<boolean>): unknown,
+    }).registerRunListener(async (args, state) => filterReplaceSoonMatches(Number(args.days), state));
     type ActionArgs = { device: RenoventDevice, mode?: string, minutes?: number };
     const action = (id: string, run: (args: ActionArgs) => Promise<void>) =>
       this.homey.flow.getActionCard(id).registerRunListener(async (args: ActionArgs) => { await run(args); return true; });
