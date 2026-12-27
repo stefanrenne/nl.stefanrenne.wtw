@@ -92,6 +92,8 @@
         /** How long a tapped mode may stay highlighted before the unit has confirmed it. */
         const PENDING_MS = 15000;
         const ERROR_MS = 6000;
+        /** A request may never be answered (the app restarts): don't keep the buttons locked for it. */
+        const REQUEST_MS = 10000;
         let state = null;
         let loadError = '';
         let actionError = '';
@@ -188,6 +190,14 @@
           return error && error.message ? error.message : String(error);
         }
 
+        function request(method, path, body) {
+          let timer;
+          const timeout = new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(Homey.__('widget.no_answer'))), REQUEST_MS);
+          });
+          return Promise.race([Homey.api(method, path, body), timeout]).finally(() => clearTimeout(timer));
+        }
+
         async function act(path, body) {
           if (busy) return;
           busy = true;
@@ -195,7 +205,7 @@
           clearTimeout(errorTimer);
           render();
           try {
-            state = await Homey.api('POST', path, { ...body, device: chosenId });
+            state = await request('POST', path, { ...body, device: chosenId });
           } catch (error) {
             setPending(null);
             actionError = errorText(error);
@@ -208,7 +218,7 @@
 
         async function load() {
           try {
-            state = await Homey.api('GET', chosenId ? `/state?device=${encodeURIComponent(chosenId)}` : '/state', {});
+            state = await request('GET', chosenId ? `/state?device=${encodeURIComponent(chosenId)}` : '/state', {});
             loadError = '';
           } catch (error) {
             state = null;

@@ -80,3 +80,15 @@ Finished items from `TODO.md`, with the context worth keeping.
     until the new mode arrives.
   - Verified on the Homey (dark theme): mode 3 from the widget gave 300 m³/h. The remaining checks
     are in `TODO.md`.
+
+- **The last change wins, within seconds** (2026-12-27, 0.7.1). A wall switch move already ended a
+  hold, but it took up to 30 s to notice and another ~60 s before the unit dropped the last `40 A1`.
+  Now the switch is read every 3 s during a hold and its position is written once when it moves.
+  - Gotcha: that write itself makes the unit ignore the switch for ~60 s, so the monitor keeps
+    following the switch for 70 s after it.
+  - Found live: the unit runs at the higher of the switch and the eBUS mode, so Homey can't go below
+    the wired switch (docs/ebus.md). See `TODO.md`.
+
+- **A new mode could show up a minute late** (2026-12-27, 0.7.1; bug since 0.5.0, 43171ae). A mode
+  chosen during a poll planned a read-back after 1 s, and the end of that poll replaced it with the
+  next regular poll (60 s). Found through a failing CI run that only looked flaky.

@@ -8,7 +8,8 @@ own beyond the approved `40 A1`.
 ## What it shows
 
 - Buttons for modes 1–3. A tapped mode pulses until the unit confirms it (the mode is read back a
-  second or two after the write), for at most 15 s; after that the real mode shows again.
+  second or two after the write), for at most 15 s; after that the real mode shows again. A request
+  without an answer in 10 s counts as failed, so the buttons never stay locked.
 - During a boost: its end time. Who controls the mode and a button back to the wall switch are left
   out on purpose (maintainer's choice); that button is on the device.
 - Supply and exhaust flow, inside and outside temperature, bypass, and the filter: "dirty", else

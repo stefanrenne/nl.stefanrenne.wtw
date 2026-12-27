@@ -139,6 +139,13 @@ export type MonitorOptions = {
    * (measured 2026-12-06), so this must stay well below that. Default 30 s.
    */
   resendIntervalMs?: number,
+  /** How often the wall switch is read while a mode is held, or was until just now. Default 3 s. */
+  switchCheckMs?: number,
+  /**
+   * How long the switch is still followed after writing its position: until the unit has surely
+   * dropped that write (~60 s) and follows the switch by itself. Default 70 s.
+   */
+  followMs?: number,
   /** Error history, firmware and adapter info. Default 10 min. */
   slowIntervalMs?: number,
   /** Delay between a flow change and the extra poll. */
@@ -194,6 +201,10 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
   let initialized = false;
   let lastSlowAt = -Infinity;
   const resendIntervalMs = o.resendIntervalMs ?? 30_000;
+  const switchCheckMs = o.switchCheckMs ?? 3_000;
+  const followMs = o.followMs ?? 70_000;
+  let lastWriteAt = -Infinity;
+  let followTimer: NodeJS.Timeout | null = null;
   let control: FanModeControl = { source: 'switch' };
   /** Switch position when the hold started; a different position releases the hold. */
   let holdSwitch: number | null = null;
@@ -305,7 +316,9 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
       }
     } finally {
       polling = false;
-      if (pollAgain) { pollAgain = false; schedule(0); } else schedule(pollIntervalMs);
+      if (pollAgain) { pollAgain = false; schedule(0); }
+      // An extra poll planned during this one (a mode change) stays: it is due sooner.
+      else if (!timer) schedule(pollIntervalMs);
     }
   };
 
@@ -317,6 +330,7 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
   const writeMode = async (mode: SettableFanMode): Promise<boolean> => {
     const { primary, secondary, data } = fanModeWrite(mode);
     const r = await bus.request({ target: RENOVENT_SLAVE, primary, secondary, data });
+    lastWriteAt = Date.now();
     if (!r.ok) o.onError?.(`40 a1 (fan mode ${mode}): ${r.error}`);
     return r.ok;
   };
@@ -333,12 +347,42 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     if (control.source !== 'switch') setControl({ source: 'switch' }, reason);
   };
 
-  /** Delay until the next hold cycle: the resend interval, or the end of a boost if sooner. */
+  /**
+   * Go to the switch position now instead of waiting up to a minute for the unit to drop the last
+   * write. The unit ignores the switch until it has dropped this write too, so keep following it.
+   */
+  const goToSwitch = async (position: number | null): Promise<boolean> => {
+    const mine = control;
+    const ok = position !== null && position >= 0 && position <= 3
+      ? await writeMode(position as SettableFanMode)
+      : true;
+    schedule(changeDelayMs);
+    follow(mine, position, Date.now() + followMs);
+    return ok;
+  };
+
+  const follow = (mine: FanModeControl, position: number | null, until: number) => {
+    if (stopped || control !== mine) return;
+    if (followTimer) clearTimeout(followTimer);
+    followTimer = null;
+    if (Date.now() >= until) return;
+    followTimer = setTimeout(() => {
+      void (async () => {
+        if (stopped || control !== mine) return;
+        const now = bus.connected ? await readSwitch() : null;
+        if (stopped || control !== mine) return;
+        if (now !== null && now !== position) await goToSwitch(now);
+        else follow(mine, position, until);
+      })();
+    }, switchCheckMs);
+  };
+
+  /** Delay until the next hold cycle: the switch check, or the end of a boost if sooner. */
   const nextCycleIn = (c: Exclude<FanModeControl, { source: 'switch' }>) =>
-    c.source === 'boost' ? Math.min(resendIntervalMs, Math.max(0, c.until - Date.now())) : resendIntervalMs;
+    c.source === 'boost' ? Math.min(switchCheckMs, Math.max(0, c.until - Date.now())) : switchCheckMs;
 
   /**
-   * One hold cycle: check the switch, end a finished boost, otherwise write the mode again. It only
+   * One hold cycle: check the switch, end a finished boost, otherwise write the mode again when it is due. It only
    * goes on while its own hold is current: a new choice during an await replaces it.
    */
   const holdCycle = async (mine: Exclude<FanModeControl, { source: 'switch' }>) => {
@@ -350,17 +394,17 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
       if (!current()) return;
       if (position !== null && holdSwitch === null) holdSwitch = position;
       if (position !== null && position !== holdSwitch) {
-        // Someone moved the wall switch: it wins (the unit follows it within ~60 s).
+        // Someone moved the wall switch: the last change wins.
         release('switch');
-        schedule(changeDelayMs);
+        await goToSwitch(position);
         return;
       }
       if (mine.source === 'boost' && Date.now() >= mine.until) {
         release('boost-ended');
-        schedule(changeDelayMs);
+        await goToSwitch(position);
         return;
       }
-      await writeMode(mine.mode);
+      if (Date.now() - lastWriteAt >= resendIntervalMs) await writeMode(mine.mode);
       if (!current()) return;
     }
     holdTimer = setTimeout(() => { void holdCycle(mine); }, nextCycleIn(mine));
@@ -368,12 +412,13 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
 
   const hold = async (next: Exclude<FanModeControl, { source: 'switch' }>): Promise<boolean> => {
     if (stopped) return false;
-    const wasHolding = control.source !== 'switch';
     if (holdTimer) clearTimeout(holdTimer);
     holdTimer = null;
-    // Keep the baseline of a running hold: the switch hasn't moved since then.
-    if (!wasHolding) holdSwitch = await readSwitch();
-    setControl(next, wasHolding ? 'replaced' : undefined);
+    // Where the switch is now: only a move after this choice may end the hold.
+    const position = await readSwitch();
+    if (stopped) return false;
+    if (position !== null) holdSwitch = position;
+    setControl(next, control.source !== 'switch' ? 'replaced' : undefined);
     const ok = await writeMode(next.mode);
     if (stopped || control !== next) return ok;
     schedule(changeDelayMs);
@@ -407,19 +452,14 @@ export const startMonitor = (o: MonitorOptions): Monitor => {
     async followSwitch() {
       if (stopped) return false;
       release('requested');
-      // Go there now instead of waiting up to a minute for the unit to drop the last write.
-      const position = await readSwitch();
-      const ok = position !== null && position >= 0 && position <= 3
-        ? await writeMode(position as SettableFanMode)
-        : true;
-      schedule(changeDelayMs);
-      return ok;
+      return goToSwitch(await readSwitch());
     },
     get control() { return control; },
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
       if (holdTimer) clearTimeout(holdTimer);
+      if (followTimer) clearTimeout(followTimer);
       bus.close();
     },
   };

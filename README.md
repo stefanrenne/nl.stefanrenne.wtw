@@ -61,8 +61,10 @@ Choose a fan mode on the device, or use the flow actions:
 - **Back to the wall switch**, also as a button on the device.
 
 The unit only keeps a fan mode set over eBUS for about a minute, so the app sends it again every
-30 seconds for as long as it should stay. **The wall switch always wins**: moving it ends a mode
-or boost set from Homey. "Controlled by" on the device shows whether the wall switch, Homey or a
+30 seconds for as long as it should stay. **The last change wins**: moving the wall
+switch ends a mode or boost set from Homey, and the unit follows the switch within a few seconds. **Homey can't go below the wall
+switch**: the unit itself runs at the higher of the two. Leave the wall switch on 1 to have every mode
+available in Homey. "Controlled by" on the device shows whether the wall switch, Homey or a
 boost is in charge. After a restart of the app the wall switch decides again, and if the app stops
 the unit returns to the wall switch by itself within a minute.
 
@@ -72,7 +74,7 @@ The app sends nothing else to the unit: no installer settings.
 
 The **Ventilation** widget has buttons for modes 1, 2 and 3, and shows the air flow, temperatures,
 bypass and filter, and the end time of a boost. A mode set in the widget works
-like one set on the device: the wall switch still wins, and *Back to the wall switch* is on the device.
+like one set on the device: the last change wins, and *Back to the wall switch* is on the device.
 With more than one unit, choose which one to show in the widget settings.
 
 ## Diagnostics

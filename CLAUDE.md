@@ -183,8 +183,8 @@ When finishing a feature, check both before committing.
   the unit firmware, flow per mode, operating hours, total flow, filter counters and the adapter
   diagnostics (after `INIT 0x01`), with read statistics over the last hour (`statsWindow`). After `stop()` it reports
   nothing. It also holds a fan mode chosen in Homey (`setFanMode`, `boost`, `followSwitch`):
-  `40 A1` every 30 s, released when the switch position (`40 22 06`) changes, a boost ends or
-  something else is chosen; reported through `onControl`.
+  `40 A1` every 30 s, released when the switch position (`40 22 06`, read every 3 s) changes, a boost
+  ends or something else is chosen (the last change wins; the switch position is then written once); reported through `onControl`.
 - **`drivers/renovent-excellent/driver.mts`**: pairing. Validates the form (`parseAdapter`), probes
   the adapter (`probe()` in `connection.mts`) and offers one device with a random UUID as id and
   host/port as settings.

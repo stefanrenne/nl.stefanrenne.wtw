@@ -93,6 +93,11 @@ with the maintainer at the unit.
 - The new mode is active within ~1–3 s (`40 22 01` and the `40 A0` flows follow).
 - **It lasts ~60 s.** Then the unit returns to the wired switch position (measured: 62 s after
   the last write, twice).
+- **The highest demand wins** (measured 2026-12-27): the unit runs at the higher of the wired switch
+  and the eBUS mode. With the switch on 2, writing mode 1 is ACKed with the same `20 00` but
+  `40 22 01` stays 2 (also when held for 90 s); mode 3 gives 3; mode 1 after that gives 2. So eBUS can
+  only raise the mode above the switch, never lower it. The first tests missed this: the switch was
+  on 1.
 - Resending every 30 s holds the mode reliably (5 writes, 48 requests in total, no failures).
 - While the mode is being resent, **moving the wired switch has no effect** (`40 22 06` shows the
   new position, `40 22 01` stays). ~60 s after the last write the unit takes the **current**

@@ -15,6 +15,9 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 ## Next up
 
+- [ ] **A mode below the wall switch does nothing** (the unit takes the higher one, docs/ebus.md). Say
+  so in the app, flows and widget instead of silently holding it. To really let the last change win,
+  the wired switch has to stay on 1, with the wall buttons going through Homey (Niko, below).
 - [ ] Watch the fan-mode hold in daily use: does the unit ever drop a held mode between two
   writes (30 s apart, ~60 s allowed)? If so, write every 20 s.
 - [ ] Ventilation widget (0.7.0), still to check on the Homey: the light theme

@@ -65,16 +65,25 @@ disable the app first.
 
 The unit drops a fan mode written over eBUS after ~60 s and then follows the wall switch
 (docs/ebus.md). So the monitor **holds** a mode chosen in Homey: it writes `40 A1` right away and
-then every `resendIntervalMs` (30 s). Each cycle first reads the switch position (`40 22 06`).
+then every `resendIntervalMs` (30 s). Meanwhile it reads the switch position (`40 22 06`) every
+`switchCheckMs` (3 s).
 
 | Monitor call | Device entry points | Ends when |
 |---|---|---|
 | `setFanMode(mode)` | picker `fan_mode` (1–3), action `set_fan_mode` (1–3) | the switch moves, another choice, `followSwitch` |
 | `boost(mode, ms)` | action `boost` (mode 1–3, minutes) | the time is up (trigger `boost_ended`), the switch moves, another choice |
-| `followSwitch()` | button `follow_switch`, action `follow_switch` | (ends a hold; writes the switch position right away so the unit doesn't wait up to a minute) |
+| `followSwitch()` | button `follow_switch`, action `follow_switch` | (ends a hold; writes the switch position right away) |
 
-- **The wall switch wins**: a switch position different from the one when the hold started ends
-  the hold (reason `switch`); the unit follows the switch within a minute.
+- **The last change wins**: a switch position different from the one at the last choice in Homey ends
+  the hold (reason `switch`), and its position is written once, so the unit follows within seconds.
+  A choice in Homey takes the current switch position as its new baseline.
+- The unit ignores the switch until it drops that last write (~60 s), so for `followMs` (70 s) after
+  it the monitor keeps reading the switch and passes on another move. The same goes for the end of
+  a boost and `followSwitch`. After that nothing extra is read.
+- **Not below the switch**: the unit runs at the higher of the switch and the held mode (docs/ebus.md),
+  so a lower choice in Homey is held but has no effect.
+- A switch that isn't moved can't win: with the switch on 2 and Homey on 1, going back to 2 takes a
+  move away and back, or a choice in Homey.
 - `onControl(control, released)` reports the state (`switch` / `homey` / `boost`) and why the
   previous hold ended (`switch`, `boost-ended`, `requested`, `replaced`). The device shows it in
   `fan_mode_control` and logs the reason.
@@ -134,5 +143,6 @@ changes. See docs/widget.md.
 
 ## Known issues
 
+- Choosing a mode below the wall switch position has no effect and says nothing (TODO.md).
 - The `40 90` format is inferred from an answer without errors; the meaning of the codes is not
   verified yet.

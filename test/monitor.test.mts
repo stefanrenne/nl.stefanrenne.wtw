@@ -207,7 +207,7 @@ describe('statsWindow', () => {
 describe('startMonitor: holding a fan mode (40 A1)', () => {
   const LIVE = { 0x01: 1, 0x06: 1, 0x07: 0xc0, 0x08: 0x6c, 0x0e: 4, 0x18: 0, 0x02: 0x0429, 0x03: 0x05a9, 0x0f: 1, 0x16: 1 };
 
-  const setup = async () => {
+  const setup = async (options: { resendIntervalMs?: number, changeDelayMs?: number } = {}) => {
     const values: Record<number, number> = { ...LIVE };
     const adapter = await fakeAdapter({ slave: renoventSlave(values) });
     cleanups.push(adapter.close);
@@ -217,10 +217,12 @@ describe('startMonitor: holding a fan mode (40 A1)', () => {
       host: adapter.host,
       port: adapter.port,
       resendIntervalMs: 40,
+      switchCheckMs: 20,
       changeDelayMs: 5,
       onUpdate: (u) => Object.assign(state, u),
       onStatus: () => {},
       onControl: (c, released) => controls.push([c.source, released]),
+      ...options,
     });
     cleanups.push(() => monitor.stop());
     await waitFor(() => state.errors !== undefined); // first full poll done
@@ -238,6 +240,14 @@ describe('startMonitor: holding a fan mode (40 A1)', () => {
     expect(t.controls).toEqual([['homey', undefined]]);
   });
 
+  it('reads a new mode back soon when it is chosen during a poll (regression 43171ae)', async () => {
+    // setup() returns while the slow part of the first poll still runs. The poll ends before the
+    // read-back is due, and must not push it back to the next regular poll (60 s).
+    const t = await setup({ changeDelayMs: 150 });
+    await t.monitor.setFanMode(3);
+    await waitFor(() => t.state.fanMode === 3, 1_000);
+  });
+
   it('lets the wall switch win: a moved switch ends the hold', async () => {
     const t = await setup();
     await t.monitor.setFanMode(3);
@@ -245,9 +255,46 @@ describe('startMonitor: holding a fan mode (40 A1)', () => {
     t.values[0x06] = 2; // someone moves the switch
     await waitFor(() => t.monitor.control.source === 'switch');
     expect(t.controls.at(-1)).toEqual(['switch', 'switch']);
+    // Its position is written once, right away: the unit itself would take up to a minute.
+    await waitFor(() => t.writes().at(-1) === '0,2,0,2');
+    await waitFor(() => t.state.fanMode === 2);
     const count = t.writes().length;
     await new Promise((r) => setTimeout(r, 120));
     expect(t.writes()).toHaveLength(count); // no more writes
+  });
+
+  it('lets the last change win: switch to 2, Homey to 1, switch to 3, switch to 1', async () => {
+    const t = await setup();
+    t.values[0x06] = 2;
+    await t.monitor.setFanMode(1);
+    await waitFor(() => t.state.fanMode === 1);
+    t.values[0x06] = 3;
+    await waitFor(() => t.state.fanMode === 3);
+    expect(t.monitor.control.source).toBe('switch');
+    // The unit still holds our write and ignores the switch: a next move is passed on as well.
+    t.values[0x06] = 1;
+    await waitFor(() => t.state.fanMode === 1);
+  });
+
+  it('lets a choice in Homey win over a switch move just before it', async () => {
+    const t = await setup();
+    await t.monitor.setFanMode(3);
+    t.values[0x06] = 2;
+    await t.monitor.setFanMode(1);
+    const from = t.controls.length;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(t.monitor.control).toEqual({ source: 'homey', mode: 1 });
+    expect(t.controls).toHaveLength(from);
+    expect(t.writes().at(-1)).toBe('0,1,0,1');
+  });
+
+  it('checks the switch more often than it writes the mode', async () => {
+    const t = await setup({ resendIntervalMs: 60_000 });
+    await t.monitor.setFanMode(3);
+    const reads = () => t.adapter.requests.filter((r) => r.secondary === 0x22 && r.data[0] === 0x06).length;
+    const before = reads();
+    await waitFor(() => reads() >= before + 3);
+    expect(t.writes()).toHaveLength(1);
   });
 
   it('ends a boost after its time and says so', async () => {

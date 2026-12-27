@@ -37,6 +37,9 @@ What the app must do, and the maintainer's decisions.
 
 ## Decisions
 
+- **The last change wins** (2026-12-27): wall switch or Homey, whichever changed last sets the mode,
+  within seconds. The unit doesn't allow a mode below the wired switch (docs/ebus.md), so this holds
+  fully only with the wired switch on 1.
 - **Read-only first**: a listener CLI before anything writes; writing only once reading is stable.
 - **Never** send installer-parameter writes (flows, bypass settings, addresses) without explicit
   approval from the maintainer.

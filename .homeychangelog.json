@@ -34,5 +34,9 @@
   "0.7.0": {
     "en": "Adds a dashboard widget with buttons for the fan mode, and the air flow, temperatures, bypass and filter at a glance.",
     "nl": "Voegt een dashboardwidget toe met knoppen voor de ventilatiestand, en in één oogopslag het debiet, de temperaturen, de bypass en het filter."
+  },
+  "0.7.1": {
+    "en": "When you move the wall switch after setting a mode in Homey, the unit now follows within seconds. The widget no longer stays locked when Homey does not answer. A new mode always shows up within seconds.",
+    "nl": "Zet je de wandschakelaar om nadat je in Homey een stand hebt gekozen, dan volgt de unit nu binnen enkele seconden. De widget blijft niet meer geblokkeerd als Homey geen antwoord geeft. Een nieuwe stand is altijd binnen enkele seconden zichtbaar."
   }
 }
