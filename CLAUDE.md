@@ -196,8 +196,8 @@ When finishing a feature, check both before committing.
   init. The `fan_mode` picker, the `follow_switch` button and the actions call `setFanMode` /
   `boost` / `followSwitch`;
   `fan_mode_control` shows who's in control. `driver.mts` registers the condition and action cards. `probe` and `startMonitor` are injectable fields for tests.
-- **`widgets/renovent/`**: the dashboard widget. `api.mts` calls `widgetState()`, `setFanMode()` and
-  `followSwitch()` on the device; the device pushes changes as the realtime event `renovent.updated`.
+- **`widgets/renovent/`**: the dashboard widget. `api.mts` calls `widgetState()` and
+  `setFanMode()` on the device; the device pushes changes as the realtime event `renovent.updated`.
 - **`app.mts`**: the Homey app; registers the widget's unit picker.
 
 ## Translations

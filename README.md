@@ -70,10 +70,10 @@ The app sends nothing else to the unit: no installer settings.
 
 ## Dashboard widget
 
-The **Ventilation** widget has buttons for modes 1, 2 and 3, and shows who is in control (with the
-end time of a boost), the air flow, temperatures, bypass and filter. A mode set in the widget works
-like one set on the device: the wall switch still wins, and a button takes you back to it. With more
-than one unit, choose which one to show in the widget settings.
+The **Ventilation** widget has buttons for modes 1, 2 and 3, and shows the air flow, temperatures,
+bypass and filter, and the end time of a boost. A mode set in the widget works
+like one set on the device: the wall switch still wins, and *Back to the wall switch* is on the device.
+With more than one unit, choose which one to show in the widget settings.
 
 ## Diagnostics
 

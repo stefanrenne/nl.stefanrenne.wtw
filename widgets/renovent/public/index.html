@@ -57,18 +57,6 @@
       @media (prefers-reduced-motion: reduce) {
         .modes button.pending { animation: none; opacity: 0.7; }
       }
-      .control {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        min-height: 44px;
-      }
-      .control button {
-        min-height: 44px;
-        padding: 0 14px;
-        border-radius: 12px;
-      }
       .values {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -90,10 +78,7 @@
     <div id="container">
       <div id="message" class="homey-text-small message" role="status" hidden></div>
       <div id="modes" class="modes" role="group" hidden></div>
-      <div id="control" class="control" hidden>
-        <span id="source" class="homey-text-small-light"></span>
-        <button id="follow" type="button" class="homey-text-small"></button>
-      </div>
+      <div id="boost" class="homey-text-small-light" hidden></div>
       <div id="values" class="values" hidden></div>
     </div>
 
@@ -136,12 +121,11 @@
           return filterDirty === null ? '–' : Homey.__('widget.filter_ok');
         }
 
-        function sourceText({ control, boostUntil }) {
-          if (control === 'boost' && boostUntil !== null) {
-            const time = new Date(boostUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-            return Homey.__('widget.control_boost_until', { time });
-          }
-          return Homey.__(`widget.control_${control}`);
+        /** "Boost until 14:30" during a boost, otherwise empty. */
+        function boostText({ boostUntil }) {
+          if (boostUntil === null) return '';
+          const time = new Date(boostUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+          return Homey.__('widget.boost_until', { time });
         }
 
         function field(label, value, bad) {
@@ -161,11 +145,6 @@
         });
         $('modes').append(...modeButtons);
         $('modes').setAttribute('aria-label', Homey.__('widget.mode'));
-        $('follow').textContent = Homey.__('widget.follow_switch');
-        $('follow').addEventListener('click', () => {
-          setPending(null);
-          act('/follow-switch', {});
-        });
 
         function render() {
           // The unit confirmed the tapped mode (it is read back a second or two after the write).
@@ -176,7 +155,8 @@
           $('message').textContent = message;
           $('message').hidden = message === '';
           $('message').classList.toggle('bad', Boolean(actionError || (state && state.error)));
-          for (const id of ['modes', 'control', 'values']) $(id).hidden = state === null;
+          for (const id of ['modes', 'values']) $(id).hidden = state === null;
+          $('boost').hidden = state === null || state.boostUntil === null;
           if (state === null) return;
 
           const locked = busy || !state.available;
@@ -186,9 +166,7 @@
             button.setAttribute('aria-pressed', String(shown === i + 1));
             button.classList.toggle('pending', pendingMode === i + 1);
           });
-          $('source').textContent = sourceText(state);
-          $('follow').hidden = state.control === 'switch';
-          $('follow').disabled = locked;
+          $('boost').textContent = boostText(state);
 
           $('values').replaceChildren(
             field(Homey.__('widget.supply'), amount(state.supplyFlow, 0, 'm³/h')),

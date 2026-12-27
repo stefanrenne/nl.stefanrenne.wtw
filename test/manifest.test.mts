@@ -103,7 +103,6 @@ describe('widgets', () => {
     for (const key of [
       ...used,
       ...values('bypass_status', 'widget.bypass_'),
-      ...values('fan_mode_control', 'widget.control_'),
       ...values('fan_mode', 'fan_mode.'),
     ]) expect(known).toContain(key);
   });

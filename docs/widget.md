@@ -9,8 +9,8 @@ own beyond the approved `40 A1`.
 
 - Buttons for modes 1–3. A tapped mode pulses until the unit confirms it (the mode is read back a
   second or two after the write), for at most 15 s; after that the real mode shows again.
-- Who controls the mode: the wall switch, Homey, or a boost with its end time. While Homey or a
-  boost holds the mode there is a button back to the wall switch.
+- During a boost: its end time. Who controls the mode and a button back to the wall switch are left
+  out on purpose (maintainer's choice); that button is on the device.
 - Supply and exhaust flow, inside and outside temperature, bypass, and the filter: "dirty", else
   the days left, else the percentage used, else "OK".
 - One message line: a failed action (6 s), a load error, no connection, or an error reported by the
@@ -27,9 +27,8 @@ stay empty when there is one unit.
 |---|---|---|---|
 | `GET /state` | `getState` | query `device` (optional) | returns `device.widgetState()` |
 | `POST /mode` | `setMode` | body `{ device?, mode }` | `device.setFanMode()`: a hold, like the picker on the device |
-| `POST /follow-switch` | `followSwitch` | body `{ device? }` | `device.followSwitch()` |
 
-All return the `WidgetState` (`drivers/renovent-excellent/device.mts`). Errors: `widget.no_device`,
+Both return the `WidgetState` (`drivers/renovent-excellent/device.mts`). Errors: `widget.no_device`,
 `widget.choose_device` (several units and none chosen), and those of the device
 (`errors.not_connected`, `errors.mode_not_settable`, `errors.write_failed`).
 

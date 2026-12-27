@@ -11,7 +11,6 @@ const fakeUnit = (id: string, name = id) => ({
   getName: () => name,
   widgetState: () => ({ deviceId: id }),
   setFanMode: vi.fn(async (_mode: number) => {}),
-  followSwitch: vi.fn(async () => {}),
 });
 
 const setup = (...units: ReturnType<typeof fakeUnit>[]) => {
@@ -38,15 +37,12 @@ describe('widget API', () => {
     await expect(widgetApi.getState(setup().request({ query: {} }))).rejects.toThrow('widget.no_device');
   });
 
-  it('sets the mode and goes back to the wall switch on the chosen unit only', async () => {
+  it('sets the mode on the chosen unit only', async () => {
     const [a, b] = [fakeUnit('A'), fakeUnit('B')];
     const { request } = setup(a, b);
     expect(await widgetApi.setMode(request({ body: { device: 'B', mode: 3 } }))).toEqual({ deviceId: 'B' });
-    expect(await widgetApi.followSwitch(request({ body: { device: 'B' } }))).toEqual({ deviceId: 'B' });
     expect(b.setFanMode).toHaveBeenCalledWith(3);
-    expect(b.followSwitch).toHaveBeenCalledOnce();
     expect(a.setFanMode).not.toHaveBeenCalled();
-    expect(a.followSwitch).not.toHaveBeenCalled();
   });
 
   it('passes on why the mode was not set', async () => {

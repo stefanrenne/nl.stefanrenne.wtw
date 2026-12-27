@@ -28,11 +28,4 @@ export default {
     await device.setFanMode(Number(body?.mode));
     return device.widgetState();
   },
-
-  /** `POST /follow-switch { device }`: back to the wall switch. */
-  async followSwitch({ homey, body }: Request): Promise<WidgetState> {
-    const device = findDevice(homey, body?.device);
-    await device.followSwitch();
-    return device.widgetState();
-  },
 };

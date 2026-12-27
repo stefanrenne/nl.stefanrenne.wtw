@@ -17,8 +17,8 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 - [ ] Watch the fan-mode hold in daily use: does the unit ever drop a held mode between two
   writes (30 s apart, ~60 s allowed)? If so, write every 20 s.
-- [ ] Try the Ventilation widget (0.7.0) on the Homey: it is tested with a mocked Homey only. Check
-  the look in light and dark, the mode buttons, and the live updates.
+- [ ] Ventilation widget (0.7.0), still to check on the Homey: the light theme
+  and live updates when the wall switch moves. Dark theme and mode buttons work (2026-12-27).
 
 ## More from the unit
 

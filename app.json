@@ -708,10 +708,6 @@
         "setMode": {
           "method": "POST",
           "path": "/mode"
-        },
-        "followSwitch": {
-          "method": "POST",
-          "path": "/follow-switch"
         }
       },
       "settings": [
