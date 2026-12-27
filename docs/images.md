@@ -7,7 +7,9 @@ change the drawing in the script and run it again.
 npm install --no-save sharp && node scripts/images.mjs
 ```
 
-`sharp` is not a dependency of the app; install it only for this run. `scripts/` is in
+`sharp` is not a dependency of the app; install it only for this run. Run
+`npm prune` afterwards: a leftover `sharp` is packed into the app (29 MB instead of 0.5 MB), and
+`homey app install` then fails with "Missing File". `scripts/` is in
 `.homeyignore`.
 
 | File | What it shows |
