@@ -28,7 +28,25 @@ export const fakeHomey = () => {
   const triggerListeners = new Map<string, (args: unknown, state: unknown) => Promise<boolean>>();
   const conditions = new Map<string, (args: unknown) => Promise<boolean>>();
   const actions = new Map<string, (args: unknown) => Promise<unknown>>();
+  /** Realtime events (`homey.api.realtime`), in order. */
+  const realtime: [string, unknown][] = [];
+  /** What `homey.drivers.getDriver(id).getDevices()` returns, per driver id. */
+  const devices = new Map<string, unknown[]>();
+  /** Autocomplete listeners of widget settings, by `<widget>.<setting>`. */
+  const widgetAutocomplete = new Map<string, (query: string) => Promise<unknown>>();
   return {
+    realtime,
+    devices,
+    widgetAutocomplete,
+    api: { realtime: async (event: string, data: unknown) => { realtime.push([event, data]); } },
+    drivers: { getDriver: (id: string) => ({ getDevices: () => devices.get(id) ?? [] }) },
+    dashboards: {
+      getWidget: (widget: string) => ({
+        registerSettingAutocompleteListener: (setting: string, listener: (query: string) => Promise<unknown>) => {
+          widgetAutocomplete.set(`${widget}.${setting}`, listener);
+        },
+      }),
+    },
     triggered,
     triggerStates,
     triggerListeners,

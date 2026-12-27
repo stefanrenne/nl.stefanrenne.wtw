@@ -16,6 +16,7 @@ npm install --no-save sharp && node scripts/images.mjs
 | `assets/images/{small,large,xlarge}.png` (250×175, 500×350, 1000×700) | The App Store images: the same drawing in white on a gradient of the brand colour. |
 | `drivers/renovent-excellent/assets/icon.svg` | The device icon: the same drawing. |
 | `drivers/renovent-excellent/assets/images/{small,large,xlarge}.png` (75, 500, 1000 square) | The drawing in black on white. |
+| `widgets/renovent/preview-{light,dark}.png` (1024 square) | The widget's layout as placeholder bars, with one mode button in the brand colour. |
 | `assets/capabilities/*.svg` | Capability icons, drawn by hand in a 24 box. Filled shapes only: Homey fills every shape and ignores strokes. |
 
 The icon's viewBox hugs the drawing with a 2% margin, measured by rendering and trimming, so Homey

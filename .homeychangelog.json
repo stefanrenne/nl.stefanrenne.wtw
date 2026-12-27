@@ -30,5 +30,9 @@
   "0.6.0": {
     "en": "Shows how much of the filter is used and an estimate of the days left, with a trigger when the filter needs replacing within a number of days.",
     "nl": "Toont hoeveel van het filter verbruikt is en een schatting van het aantal dagen dat het nog meegaat, met een trigger wanneer het filter binnen een aantal dagen vervangen moet worden."
+  },
+  "0.7.0": {
+    "en": "Adds a dashboard widget with buttons for the fan mode, and the air flow, temperatures, bypass and filter at a glance.",
+    "nl": "Voegt een dashboardwidget toe met knoppen voor de ventilatiestand, en in één oogopslag het debiet, de temperaturen, de bypass en het filter."
   }
 }

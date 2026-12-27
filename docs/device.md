@@ -127,6 +127,11 @@ Custom capability icons are in `assets/capabilities/` (filled shapes only).
 
 Condition run listeners, and the run listener of `filter_replace_soon`, are registered in `driver.mts` `onInit`.
 
+## Dashboard widget
+
+`widgetState()` gives the widget its data, and `notifyWidget()` sends it as `renovent.updated` when it
+changes. See docs/widget.md.
+
 ## Known issues
 
 - The `40 90` format is inferred from an answer without errors; the meaning of the codes is not

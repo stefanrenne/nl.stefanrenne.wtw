@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <style>
+      /* The widget body (homey-widget) already has the standard padding: none of our own. */
+      :root {
+        --card: rgba(127, 127, 127, 0.14);
+        --accent: var(--homey-color-blue, #0a6cd6);
+        --bad: var(--homey-color-red, #e5534b);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #container {
+        display: grid;
+        gap: 12px;
+      }
+      button {
+        appearance: none;
+        border: 0;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+        background: var(--card);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .modes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .modes button {
+        min-height: 48px;
+        border-radius: 12px;
+        font-weight: 600;
+      }
+      .modes button[aria-pressed='true'] {
+        background: var(--accent);
+        color: #fff;
+      }
+      .modes button.pending {
+        animation: pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        to { opacity: 0.5; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .modes button.pending { animation: none; opacity: 0.7; }
+      }
+      .control {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 44px;
+      }
+      .control button {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+      }
+      .values {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 12px;
+      }
+      .value {
+        font-variant-numeric: tabular-nums;
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .message {
+        text-align: center;
+      }
+    </style>
+  </head>
+
+  <body class="homey-widget">
+    <div id="container">
+      <div id="message" class="homey-text-small message" role="status" hidden></div>
+      <div id="modes" class="modes" role="group" hidden></div>
+      <div id="control" class="control" hidden>
+        <span id="source" class="homey-text-small-light"></span>
+        <button id="follow" type="button" class="homey-text-small"></button>
+      </div>
+      <div id="values" class="values" hidden></div>
+    </div>
+
+    <script type="text/javascript">
+      function onHomeyReady(Homey) {
+        const $ = (id) => document.getElementById(id);
+        const $container = $('container');
+        const chosen = Homey.getSettings().device;
+        const chosenId = chosen && chosen.id ? chosen.id : undefined;
+
+        /** How long a tapped mode may stay highlighted before the unit has confirmed it. */
+        const PENDING_MS = 15000;
+        const ERROR_MS = 6000;
+        let state = null;
+        let loadError = '';
+        let actionError = '';
+        let errorTimer = null;
+        let pendingMode = null;
+        let pendingTimer = null;
+        let busy = false;
+
+        // Values only ever go into the page through textContent.
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined) node.textContent = text;
+          return node;
+        }
+
+        function amount(value, decimals, unit) {
+          if (value === null) return '–';
+          const text = value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+          return `${text} ${unit}`;
+        }
+
+        function filterText({ filterDirty, filterDaysLeft, filterUsed }) {
+          if (filterDirty) return Homey.__('widget.filter_dirty');
+          if (filterDaysLeft !== null) return Homey.__('widget.filter_days', { days: filterDaysLeft });
+          if (filterUsed !== null) return Homey.__('widget.filter_used', { percent: filterUsed });
+          return filterDirty === null ? '–' : Homey.__('widget.filter_ok');
+        }
+
+        function sourceText({ control, boostUntil }) {
+          if (control === 'boost' && boostUntil !== null) {
+            const time = new Date(boostUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+            return Homey.__('widget.control_boost_until', { time });
+          }
+          return Homey.__(`widget.control_${control}`);
+        }
+
+        function field(label, value, bad) {
+          const cell = el('div');
+          cell.append(el('div', 'homey-text-small-light', label), el('div', `homey-text-medium value${bad ? ' bad' : ''}`, value));
+          return cell;
+        }
+
+        const modeButtons = [1, 2, 3].map((mode) => {
+          const button = el('button', '', Homey.__(`fan_mode.${mode}`));
+          button.type = 'button';
+          button.addEventListener('click', () => {
+            setPending(mode);
+            act('/mode', { mode });
+          });
+          return button;
+        });
+        $('modes').append(...modeButtons);
+        $('modes').setAttribute('aria-label', Homey.__('widget.mode'));
+        $('follow').textContent = Homey.__('widget.follow_switch');
+        $('follow').addEventListener('click', () => {
+          setPending(null);
+          act('/follow-switch', {});
+        });
+
+        function render() {
+          // The unit confirmed the tapped mode (it is read back a second or two after the write).
+          if (state && pendingMode !== null && state.mode === pendingMode) setPending(null);
+
+          const message = actionError || loadError || (state && !state.available ? Homey.__('errors.not_connected') : '')
+            || (state && state.error ? Homey.__('widget.unit_error') : '');
+          $('message').textContent = message;
+          $('message').hidden = message === '';
+          $('message').classList.toggle('bad', Boolean(actionError || (state && state.error)));
+          for (const id of ['modes', 'control', 'values']) $(id).hidden = state === null;
+          if (state === null) return;
+
+          const locked = busy || !state.available;
+          const shown = pendingMode === null ? state.mode : pendingMode;
+          modeButtons.forEach((button, i) => {
+            button.disabled = locked && pendingMode !== i + 1;
+            button.setAttribute('aria-pressed', String(shown === i + 1));
+            button.classList.toggle('pending', pendingMode === i + 1);
+          });
+          $('source').textContent = sourceText(state);
+          $('follow').hidden = state.control === 'switch';
+          $('follow').disabled = locked;
+
+          $('values').replaceChildren(
+            field(Homey.__('widget.supply'), amount(state.supplyFlow, 0, 'm³/h')),
+            field(Homey.__('widget.exhaust'), amount(state.exhaustFlow, 0, 'm³/h')),
+            field(Homey.__('widget.inside'), amount(state.insideTemperature, 1, '°C')),
+            field(Homey.__('widget.outside'), amount(state.outsideTemperature, 1, '°C')),
+            field(Homey.__('widget.bypass'), state.bypass === null ? '–' : Homey.__(`widget.bypass_${state.bypass}`), state.bypass === 'error'),
+            field(Homey.__('widget.filter'), filterText(state), state.filterDirty === true),
+          );
+        }
+
+        function setPending(mode) {
+          clearTimeout(pendingTimer);
+          pendingMode = mode;
+          if (mode !== null) pendingTimer = setTimeout(() => { setPending(null); render(); }, PENDING_MS);
+        }
+
+        function errorText(error) {
+          return error && error.message ? error.message : String(error);
+        }
+
+        async function act(path, body) {
+          if (busy) return;
+          busy = true;
+          actionError = '';
+          clearTimeout(errorTimer);
+          render();
+          try {
+            state = await Homey.api('POST', path, { ...body, device: chosenId });
+          } catch (error) {
+            setPending(null);
+            actionError = errorText(error);
+            errorTimer = setTimeout(() => { actionError = ''; render(); }, ERROR_MS);
+          } finally {
+            busy = false;
+            render();
+          }
+        }
+
+        async function load() {
+          try {
+            state = await Homey.api('GET', chosenId ? `/state?device=${encodeURIComponent(chosenId)}` : '/state', {});
+            loadError = '';
+          } catch (error) {
+            state = null;
+            loadError = errorText(error);
+          }
+          render();
+        }
+
+        // Homey ignores setHeight() before ready(). Not body.scrollHeight: the body can be stretched
+        // to the iframe's height, and the widget would never shrink.
+        let lastHeight = 0;
+        function fitHeight() {
+          const style = getComputedStyle(document.body);
+          const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+          const height = Math.ceil($container.getBoundingClientRect().height + padding);
+          if (height > 0 && height !== lastHeight) {
+            lastHeight = height;
+            Homey.setHeight(height);
+          }
+        }
+
+        // The event carries the whole state, so no request is needed. Without a chosen device the
+        // first load tells which one is ours.
+        Homey.on('renovent.updated', (update) => {
+          const id = chosenId || (state && state.deviceId);
+          if (!update || update.deviceId !== id) return;
+          state = update;
+          loadError = '';
+          render();
+        });
+        // Events are missed while the phone sleeps.
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+        Homey.ready();
+        new ResizeObserver(fitHeight).observe($container);
+        load().finally(fitHeight);
+      }
+    </script>
+  </body>
+</html>

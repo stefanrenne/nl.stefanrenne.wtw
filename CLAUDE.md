@@ -8,7 +8,7 @@ A Homey Pro app that reads and controls a **Brink Renovent Excellent 400** heat-
 ventilation unit (identical to the Wolf CWL Excellent 400, so Wolf documentation and ebusd configs
 apply). The app talks **eBUS directly** to an eBUS Adapter Shield C6 on the LAN, over TCP port 9999
 with the ebusd **enhanced protocol**. No ebusd, MQTT or Docker in between. The adapter accepts one
-client at a time. One driver (`renovent-excellent`), no settings page. TypeScript as ES
+client at a time. One driver (`renovent-excellent`), one dashboard widget (`renovent`), no settings page. TypeScript as ES
 modules (`.mts`, imported with **`.mts` extensions**, see below), Node 22, `platforms: ["local"]`.
 
 Status: the device shows the flows it hears on the bus, reads fan mode, temperatures, bypass,
@@ -68,7 +68,7 @@ the fake adapter and slave),
 `test/enhanced.test.mts` (enhanced protocol), `test/telegram.test.mts` (framer, addresses,
 `parseSegment`), `test/renovent.test.mts` (message decoding), `test/receiver.test.mts` (the whole
 pipeline and live captures), `test/monitor.test.mts` (`flowsFromTelegram`, `probe`, `STATUS_READS`, `startMonitor`),
-`test/device.test.mts` (the device with a stub monitor, and once end to end), `test/driver.test.mts` (pairing), `test/manifest.test.mts` (compose files, translations, versions).
+`test/device.test.mts` (the device with a stub monitor, and once end to end), `test/driver.test.mts` (pairing), `test/widget.test.mts` (widget API and unit picker), `test/manifest.test.mts` (compose files, translations, versions).
 Only change existing assertions when the behaviour change is intended, and say so in the commit.
 See docs/testing.md.
 
@@ -95,6 +95,7 @@ finish an item, move it to `COMPLETED.md` in the same change. The "Known issues"
   Read it before touching `lib/ebus/`.
 - `docs/device.md`: the `renovent-excellent` device: pairing and the adapter probe, settings,
   availability, capabilities, and the one-client limit.
+- `docs/widget.md`: the Ventilation dashboard widget: what it shows, its API, live updates and page.
 - `docs/requirements.md`: what the app must do, including the maintainer's decisions.
 - `docs/testing.md`: test setup, helpers, fixtures and conventions.
 - `docs/images.md`: the app icon, device icon and store images, and how `scripts/images.mjs`
@@ -141,6 +142,7 @@ When finishing a feature, check both before committing.
 - `drivers/<id>/driver.settings.compose.json` (device settings: adapter host and port)
 - `drivers/<id>/driver.flow.compose.json` (flow cards: device cards, so the device argument is
   added automatically). Card ids are app-wide.
+- `widgets/<id>/widget.compose.json` (widget settings and api routes)
 
 ## Architecture
 
@@ -194,7 +196,9 @@ When finishing a feature, check both before committing.
   init. The `fan_mode` picker, the `follow_switch` button and the actions call `setFanMode` /
   `boost` / `followSwitch`;
   `fan_mode_control` shows who's in control. `driver.mts` registers the condition and action cards. `probe` and `startMonitor` are injectable fields for tests.
-- **`app.mts`**: the Homey app; only logs.
+- **`widgets/renovent/`**: the dashboard widget. `api.mts` calls `widgetState()`, `setFanMode()` and
+  `followSwitch()` on the device; the device pushes changes as the realtime event `renovent.updated`.
+- **`app.mts`**: the Homey app; registers the widget's unit picker.
 
 ## Translations
 

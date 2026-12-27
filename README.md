@@ -68,6 +68,15 @@ the unit returns to the wall switch by itself within a minute.
 
 The app sends nothing else to the unit: no installer settings.
 
+## Dashboard widget
+
+The **Ventilation** widget has buttons for modes 1, 2 and 3, and shows who is in control (with the
+end time of a boost), the air flow, temperatures, bypass and filter. A mode set in the widget works
+like one set on the device: the wall switch still wins, and a button takes you back to it. With more
+than one unit, choose which one to show in the widget settings.
+
+## Diagnostics
+
 The device settings show diagnostics: the firmware of the unit and the adapter, the filter usage,
 the flow per fan mode, the operating hours and total air volume, the adapter's Wi-Fi signal, the
 eBUS voltage, and how many reads succeeded (in total and in the last hour). You can set how often

@@ -33,5 +33,33 @@
   "warnings": {
     "no_answer": "De unit beantwoordt geen leesverzoeken; alleen het debiet is actueel.",
     "weak_wifi": "Zwak wifi-signaal bij de eBUS-adapter (__rssi__ dBm)."
+  },
+  "widget": {
+    "no_device": "Deze WTW-unit staat niet meer in Homey. Kies een andere in de widgetinstellingen.",
+    "choose_device": "Kies een WTW-unit in de widgetinstellingen.",
+    "mode": "Ventilatiestand",
+    "control_switch": "Bediend met de wandschakelaar",
+    "control_homey": "Bediend door Homey",
+    "control_boost": "Boost",
+    "control_boost_until": "Boost tot __time__",
+    "follow_switch": "Terug naar schakelaar",
+    "unit_error": "De unit meldt een storing.",
+    "supply": "Toevoer",
+    "exhaust": "Afvoer",
+    "inside": "Binnen",
+    "outside": "Buiten",
+    "bypass": "Bypass",
+    "bypass_initializing": "Initialiseren",
+    "bypass_opening": "Gaat open",
+    "bypass_closing": "Gaat dicht",
+    "bypass_open": "Open",
+    "bypass_closed": "Dicht",
+    "bypass_error": "Fout",
+    "bypass_calibrating": "Kalibreren",
+    "filter": "Filter",
+    "filter_dirty": "Vervuild",
+    "filter_days": "Nog __days__ dagen",
+    "filter_used": "__percent__% verbruikt",
+    "filter_ok": "In orde"
   }
 }

@@ -19,7 +19,8 @@ const composeFiles = (): string[] => {
       ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.json') ? [`${dir}/${e.name}`] : [])
       : [];
-  return [...walk('.homeycompose'), ...walk('drivers').filter((f) => /driver.*\.compose\.json$/.test(f))];
+  return [...walk('.homeycompose'), ...walk('drivers').filter((f) => /driver.*\.compose\.json$/.test(f)),
+    ...walk('widgets').filter((f) => f.endsWith('widget.compose.json'))];
 };
 
 const keys = (node: unknown, prefix = ''): string[] =>
@@ -81,6 +82,32 @@ const pngSize = (file: string) => {
   const b = fs.readFileSync(file);
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
+
+describe('widgets', () => {
+  it('has each widget in app.json with its api routes, a page and square previews', () => {
+    for (const id of fs.readdirSync('widgets')) {
+      const composed = json(`widgets/${id}/widget.compose.json`);
+      expect(json('app.json').widgets?.[id]?.api, id).toEqual(composed.api);
+      expect(fs.existsSync(`widgets/${id}/public/index.html`)).toBe(true);
+      for (const theme of ['light', 'dark']) expect(pngSize(`widgets/${id}/preview-${theme}.png`)).toEqual([1024, 1024]);
+    }
+  });
+
+  it('only uses locale keys that exist', () => {
+    const known = keys(json('locales/en.json'));
+    const page = fs.readFileSync('widgets/renovent/public/index.html', 'utf8');
+    const used = [...page.matchAll(/Homey\.__\('([^']+)'/g)].map((m) => m[1]);
+    const values = (capability: string, prefix: string): string[] =>
+      json(`.homeycompose/capabilities/${capability}.json`).values.map((v: { id: string }) => prefix + v.id);
+    expect(used.length).toBeGreaterThan(10);
+    for (const key of [
+      ...used,
+      ...values('bypass_status', 'widget.bypass_'),
+      ...values('fan_mode_control', 'widget.control_'),
+      ...values('fan_mode', 'fan_mode.'),
+    ]) expect(known).toContain(key);
+  });
+});
 
 describe('images', () => {
   it('has the app and driver images in the sizes Homey expects', () => {

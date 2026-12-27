@@ -5,7 +5,8 @@
 //   npm install --no-save sharp && node scripts/images.mjs
 //
 // Writes assets/icon.svg, assets/images/{small,large,xlarge}.png and, per driver,
-// drivers/<id>/assets/icon.svg and drivers/<id>/assets/images/{small,large,xlarge}.png.
+// drivers/<id>/assets/icon.svg and drivers/<id>/assets/images/{small,large,xlarge}.png, and
+// widgets/renovent/preview-{light,dark}.png.
 // All shapes are filled (no strokes), so the icons also work where Homey recolours them.
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -68,6 +69,22 @@ const appImage = (w, h) => svg(w, h, `
 const driverImage = (n) => svg(n, n, `<rect width="960" height="960" fill="#fff"/>
   <g transform="translate(96 96) scale(0.8)">${drawing('#000')}</g>`, '0 0 960 960');
 
+// Widget previews (1024 square): the Ventilation widget's layout as placeholder bars.
+const preview = (dark) => {
+  const c = dark
+    ? { panel: '#1c1c1e', card: '#3a3a3c', muted: '#58585c', value: '#f2f2f7' }
+    : { panel: '#ffffff', card: '#e9e9ee', muted: '#c7c7cc', value: '#1c1c1e' };
+  const bar = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/>`;
+  const mode = (i) => `<rect x="${166 + i * 237}" y="232" width="218" height="116" rx="28" fill="${i === 1 ? BRAND : c.card}"/>
+    ${bar(166 + i * 237 + 69, 276, 80, 28, i === 1 ? '#fff' : c.value)}`;
+  const field = (x, y) => bar(x, y, 130, 22, c.muted) + bar(x, y + 38, 200, 34, c.value);
+  return svg(1024, 1024, `
+    <rect x="104" y="170" width="816" height="684" rx="40" fill="${c.panel}"/>
+    ${[0, 1, 2].map(mode).join('')}
+    ${bar(166, 400, 330, 24, c.muted)}
+    ${[480, 600, 720].map((y) => field(166, y) + field(540, y)).join('')}`);
+};
+
 const box = await tightBox();
 await write('assets/icon.svg', iconSvg(box));
 for (const [name, w, h] of [['small', 250, 175], ['large', 500, 350], ['xlarge', 1000, 700]]) {
@@ -78,5 +95,8 @@ for (const id of ['renovent-excellent']) {
   for (const [name, n] of [['small', 75], ['large', 500], ['xlarge', 1000]]) {
     await png(`drivers/${id}/assets/images/${name}.png`, driverImage(n), n, n);
   }
+}
+for (const theme of ['light', 'dark']) {
+  await png(`widgets/renovent/preview-${theme}.png`, preview(theme === 'dark'), 1024, 1024);
 }
 console.log(`icons (viewBox ${box}) and images written`);

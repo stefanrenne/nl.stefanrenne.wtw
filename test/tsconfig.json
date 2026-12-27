@@ -9,7 +9,8 @@
     "../*.mts",
     "../lib/**/*.mts",
     "../bin/**/*.mts",
-    "../drivers/**/*.mts"
+    "../drivers/**/*.mts",
+    "../widgets/**/*.mts"
   ],
   "exclude": [
     "../node_modules",

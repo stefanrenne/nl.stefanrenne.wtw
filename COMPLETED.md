@@ -72,3 +72,10 @@ Finished items from `TODO.md`, with the context worth keeping.
     counter steps per 1000 m³). It is null until there is a day and some flow.
   - The trigger fires on the crossing only (run listener with the previous estimate as state), so
     a restart or the first estimate after a filter change never fires it.
+
+- **Dashboard widget "Ventilation"** (2026-12-27, 0.7.0). Mode buttons 1–3, back to the wall switch,
+  flows, temperatures, bypass and filter; live through the realtime event `renovent.updated`. See
+  docs/widget.md.
+  - The fan mode is read back only after the write, so the page keeps the tapped button highlighted
+    until the new mode arrives.
+  - Verified in a browser with a mocked Homey; the check on the Homey itself is in `TODO.md`.

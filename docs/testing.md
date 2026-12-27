@@ -18,7 +18,8 @@ which also covers `lib/` and `bin/`), then runs vitest.
 | `monitor.test.mts` | `flowsFromTelegram`, `probe`, `STATUS_READS` (live answers), `startMonitor` polling and flow-change polling |
 | `device.test.mts` | the device with a stub monitor (availability, capability mapping, triggers, migration, settings) and once end to end |
 | `driver.test.mts` | `parseAdapter` and the pair handlers (probe stubbed) |
-| `manifest.test.mts` | version in three places, locale key parity, en+nl in compose files, capability icons, driver capabilities defined, image sizes |
+| `widget.test.mts` | the widget API (chosen, only, missing unit; setting the mode) and the unit picker in `app.mts` |
+| `manifest.test.mts` | version in three places, locale key parity, en+nl in compose files, capability icons, driver capabilities defined, image sizes, widget in `app.json` with page and previews, and its locale keys |
 
 ## Helpers and fixtures
 
@@ -45,6 +46,8 @@ the test when and in which fan mode a capture was made. `capture-idle.bin`: 2026
   after a SYN.
 - `fakeHomey()`: `homey.__` returning the key plus its tokens, `flow.getDeviceTriggerCard`
   recording into `triggered`, and `flow.getConditionCard` collecting run listeners in `conditions`.
+  `realtime` records `api.realtime` events, `devices` feeds `drivers.getDriver(id).getDevices()`, and
+  `widgetAutocomplete` holds the widget setting listeners.
 - `waitFor(check)`: polls until a condition holds (2 s default).
 
 `test/mocks/homey.mts` stands in for the `homey` module (aliased in `vitest.config.mjs`): `Device`

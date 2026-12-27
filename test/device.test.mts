@@ -354,3 +354,40 @@ describe('Renovent device: filter lifetime', () => {
     expect(t.homey.triggered).toEqual([]);
   });
 });
+
+describe('Renovent device: the dashboard widget', () => {
+  it('gives the state the widget shows, null for what is unknown', async () => {
+    const t = await withStubMonitor();
+    expect(t.device.widgetState()).toMatchObject({
+      deviceId: 'DEVICE-1', available: false, mode: null, control: 'switch', boostUntil: null, supplyFlow: null, error: false,
+    });
+    await t.status({ state: 'connected' });
+    await t.update({ fanMode: 2, supplyFlow: 100, exhaustFlow: 95, insideTemperature: 19.2, bypass: 'closed', filterDirty: false, errors: [12] });
+    expect(t.device.widgetState()).toMatchObject({
+      available: true, mode: 2, supplyFlow: 100, exhaustFlow: 95, insideTemperature: 19.2, outsideTemperature: null,
+      bypass: 'closed', filterDirty: false, error: true,
+    });
+  });
+
+  it('shows when a boost ends', async () => {
+    const { device } = createDevice({ host: '192.168.40.248' });
+    device.startMonitor = () => ({
+      stop: () => {}, setFanMode: async () => true, boost: async () => true, followSwitch: async () => true,
+      control: { source: 'boost', mode: 3, until: 1234 },
+    });
+    await device.onInit();
+    expect(device.widgetState()).toMatchObject({ control: 'boost', boostUntil: 1234 });
+  });
+
+  it('sends the state to open widgets when it changes, and only then', async () => {
+    const t = await withStubMonitor();
+    await t.status({ state: 'connected' });
+    t.homey.realtime.length = 0;
+    await t.update({ fanMode: 3 });
+    await t.update({ fanMode: 3 });
+    await t.update({ supplyFanSpeed: 1065 }); // not in the widget
+    expect(t.homey.realtime).toEqual([['renovent.updated', t.device.widgetState()]]);
+    await t.status({ state: 'disconnected', reason: 'x', retryInMs: 1000 });
+    expect(t.homey.realtime.at(-1)).toEqual(['renovent.updated', expect.objectContaining({ available: false })]);
+  });
+});

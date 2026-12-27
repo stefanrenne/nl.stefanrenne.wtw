@@ -17,7 +17,8 @@ means "multiply": `-1000` = ×1000, `-5` = ×5.
 
 - [ ] Watch the fan-mode hold in daily use: does the unit ever drop a held mode between two
   writes (30 s apart, ~60 s allowed)? If so, write every 20 s.
-- [ ] Dashboard widget with mode buttons (now that the mode can be set).
+- [ ] Try the Ventilation widget (0.7.0) on the Homey: it is tested with a mocked Homey only. Check
+  the look in light and dark, the mode buttons, and the live updates.
 
 ## More from the unit
 
@@ -58,8 +59,6 @@ Document these as example flows in README.md; build app-side logic only where a 
 
 ## Homey app and UX
 
-- [ ] **Dashboard widget**: airflow, mode buttons (after the write), temperatures, bypass and
-  filter at a glance.
 - [ ] **Pairing by discovery**: check whether the adapter announces itself over mDNS
   (`ebus-148f5c`); if so, offer it in pairing instead of typing the IP address.
 - [ ] Add the `HOMEY_PAT` secret to the GitHub repository (maintainer), needed by the publish

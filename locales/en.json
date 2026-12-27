@@ -33,5 +33,33 @@
   "warnings": {
     "no_answer": "The unit doesn't answer read requests; only the air flow is up to date.",
     "weak_wifi": "Weak Wi-Fi signal at the eBUS adapter (__rssi__ dBm)."
+  },
+  "widget": {
+    "no_device": "This ventilation unit is no longer in Homey. Choose another one in the widget settings.",
+    "choose_device": "Choose a ventilation unit in the widget settings.",
+    "mode": "Fan mode",
+    "control_switch": "Controlled by the wall switch",
+    "control_homey": "Controlled by Homey",
+    "control_boost": "Boost",
+    "control_boost_until": "Boost until __time__",
+    "follow_switch": "Back to the switch",
+    "unit_error": "The unit reports an error.",
+    "supply": "Supply",
+    "exhaust": "Exhaust",
+    "inside": "Inside",
+    "outside": "Outside",
+    "bypass": "Bypass",
+    "bypass_initializing": "Initializing",
+    "bypass_opening": "Opening",
+    "bypass_closing": "Closing",
+    "bypass_open": "Open",
+    "bypass_closed": "Closed",
+    "bypass_error": "Error",
+    "bypass_calibrating": "Calibrating",
+    "filter": "Filter",
+    "filter_dirty": "Dirty",
+    "filter_days": "__days__ days left",
+    "filter_used": "__percent__% used",
+    "filter_ok": "OK"
   }
 }

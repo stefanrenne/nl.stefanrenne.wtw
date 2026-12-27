@@ -1,0 +1,36 @@
+{
+  "name": {
+    "en": "Ventilation",
+    "nl": "Ventilatie"
+  },
+  "height": 260,
+  "transparent": false,
+  "api": {
+    "getState": {
+      "method": "GET",
+      "path": "/state"
+    },
+    "setMode": {
+      "method": "POST",
+      "path": "/mode"
+    },
+    "followSwitch": {
+      "method": "POST",
+      "path": "/follow-switch"
+    }
+  },
+  "settings": [
+    {
+      "id": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Ventilation unit",
+        "nl": "WTW-unit"
+      },
+      "hint": {
+        "en": "Not needed when you have a single unit.",
+        "nl": "Niet nodig als je maar één unit hebt."
+      }
+    }
+  ]
+}

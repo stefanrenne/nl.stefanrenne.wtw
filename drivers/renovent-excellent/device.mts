@@ -57,6 +57,27 @@ export const filterLifetime = (f: FilterUsage): { usedPercent: number | null, da
 /** Absent (0) is left out on purpose (maintainer's choice); only modes 1–3 can be chosen. */
 const isSettable = (mode: number): mode is SettableFanMode => [1, 2, 3].includes(mode);
 
+/** What the dashboard widget shows (widgets/renovent); null is unknown. */
+export type WidgetState = {
+  deviceId: string,
+  available: boolean,
+  mode: number | null,
+  control: FanModeControl['source'],
+  /** End of a running boost (epoch ms). */
+  boostUntil: number | null,
+  supplyFlow: number | null,
+  exhaustFlow: number | null,
+  insideTemperature: number | null,
+  outsideTemperature: number | null,
+  bypass: string | null,
+  filterDirty: boolean | null,
+  filterUsed: number | null,
+  filterDaysLeft: number | null,
+  error: boolean,
+};
+/** Realtime event with the `WidgetState`, sent when it changes. */
+export const WIDGET_EVENT = 'renovent.updated';
+
 /** Below this the device shows a weak Wi-Fi warning. */
 export const WEAK_WIFI_DBM = -80;
 
@@ -134,11 +155,15 @@ export default class RenoventDevice extends Homey.Device {
     const host = String(settings.host ?? '').trim();
     if (!host) {
       await this.setUnavailable(this.homey.__('errors.no_host'));
+      this.notifyWidget();
       return;
     }
     await this.setUnavailable(this.homey.__('errors.connecting'));
     if (this.hasCapability(FAN_MODE_CONTROL)) await this.setCapabilityValue(FAN_MODE_CONTROL, 'switch');
-    const run = (what: string, p: Promise<unknown>) => { p.catch((e) => this.error(`${what} failed:`, e)); };
+    this.notifyWidget();
+    const run = (what: string, p: Promise<unknown>) => {
+      p.then(() => this.notifyWidget()).catch((e) => this.error(`${what} failed:`, e));
+    };
     this.monitor = this.startMonitor({
       host,
       port: Number(settings.port) || 9999,
@@ -150,6 +175,40 @@ export default class RenoventDevice extends Homey.Device {
       onDiagnostics: (diagnostics) => run('Updating diagnostics', this.onDiagnostics(diagnostics)),
       onControl: (control, released) => run('Updating fan mode control', this.onControl(control, released)),
     });
+  }
+
+  /** The state the dashboard widget shows, from the capabilities and the monitor's hold. */
+  widgetState(): WidgetState {
+    const value = <T,>(id: string) => (this.hasCapability(id) ? this.getCapabilityValue(id) as T | null : null);
+    const control = this.monitor?.control ?? { source: 'switch' as const };
+    const mode = value<string>(CAPABILITIES.fanMode);
+    return {
+      deviceId: String(this.getData().id),
+      available: this.getAvailable(),
+      mode: mode === null ? null : Number(mode),
+      control: control.source,
+      boostUntil: control.source === 'boost' ? control.until : null,
+      supplyFlow: value(CAPABILITIES.supplyFlow),
+      exhaustFlow: value(CAPABILITIES.exhaustFlow),
+      insideTemperature: value(CAPABILITIES.insideTemperature),
+      outsideTemperature: value(CAPABILITIES.outsideTemperature),
+      bypass: value(CAPABILITIES.bypass),
+      filterDirty: value(CAPABILITIES.filterDirty),
+      filterUsed: value(FILTER_USED),
+      filterDaysLeft: value(FILTER_DAYS_LEFT),
+      error: value<boolean>(CAPABILITIES.errors) === true,
+    };
+  }
+
+  private lastWidgetState = '';
+
+  /** Tells open widgets about a change; quiet when nothing they show changed. */
+  private notifyWidget() {
+    const state = this.widgetState();
+    const json = JSON.stringify(state);
+    if (json === this.lastWidgetState) return;
+    this.lastWidgetState = json;
+    Promise.resolve(this.homey.api.realtime(WIDGET_EVENT, state)).catch((e) => this.error('Updating the widget failed:', e));
   }
 
   private requireMonitor(): Monitor {

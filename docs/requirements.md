@@ -29,6 +29,7 @@ What the app must do, and the maintainer's decisions.
 - Flow triggers: fan mode changed, filter dirty, filter needs replacing within N days (estimated
   from the filter counters, 0.6.0).
 - Settings: adapter IP and port.
+- Dashboard widget: mode buttons, flows, temperatures, bypass and filter at a glance (0.7.0).
 
 ## Later
 
